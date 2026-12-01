@@ -1,19 +1,10 @@
 import { formatMoney } from "@money/core";
-import { useQuery } from "@tanstack/react-query";
 import { router } from "expo-router";
 import { StyleSheet, Text, View } from "react-native";
 import { EmptyState, InlineRetry, SkeletonRows } from "../../components/States";
 import { Button, Heading, Screen } from "../../components/ui";
-import { api } from "../../lib/api";
+import { useAccounts } from "../../lib/queries";
 import { useColors } from "../../lib/theme";
-import type { Account } from "../../lib/types";
-
-export function useAccounts() {
-  return useQuery({
-    queryKey: ["accounts"],
-    queryFn: () => api<{ items: Account[] }>("/accounts").then((r) => r.items),
-  });
-}
 
 export default function AccountsScreen() {
   const c = useColors();

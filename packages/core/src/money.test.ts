@@ -14,3 +14,12 @@ describe("formatMoney", () => {
     expect(formatMoney(0, "EUR", "en-IE")).toBe("€0.00");
   });
 });
+
+describe("formatSignedMoney", () => {
+  it("uses a real minus sign for outflows and a plus for inflows", async () => {
+    const { formatSignedMoney } = await import("./money");
+    expect(formatSignedMoney(-450, "EUR")).toBe("−€4.50");
+    expect(formatSignedMoney(250000, "EUR")).toBe("+€2,500.00");
+    expect(formatSignedMoney(-12999, "USD")).toBe("−US$129.99");
+  });
+});

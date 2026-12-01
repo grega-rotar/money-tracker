@@ -2,10 +2,46 @@ import { isValidIsoDate, isValidMonth } from "@money/core";
 import { Hono } from "hono";
 import { isUuid, notFound, readJson, unprocessable } from "../http";
 import type { AccountsRepo } from "../repos/accounts";
+import type { CategoriesRepo } from "../repos/categories";
 import type { TransactionPatch, TransactionsRepo } from "../repos/transactions";
 import type { AuthEnv } from "../types";
 
-export function transactionRoutes(repo: TransactionsRepo, accountsRepo: AccountsRepo) {
+const MAX_DESCRIPTION = 200;
+const MAX_NOTE = 500;
+/** Fields a bank-sourced transaction may change (PRD FR-5). */
+const BANK_EDITABLE = new Set(["categoryId", "note", "applyToMerchant"]);
+
+type Body = Record<string, unknown>;
+
+/** Checks the fields present in `body`; returns the PRD error message or null. */
+function fieldError(body: Body): string | null {
+  if ("amount" in body) {
+    if (body.amount === 0) return "Amount cannot be zero";
+    if (!Number.isInteger(body.amount)) return "Enter a valid amount";
+  }
+  if ("date" in body && !isValidIsoDate(body.date)) return "Enter a valid date";
+  if ("description" in body) {
+    if (typeof body.description !== "string" || !body.description.trim()) return "Description is required";
+    if (body.description.trim().length > MAX_DESCRIPTION) {
+      return `Description must be at most ${MAX_DESCRIPTION} characters`;
+    }
+  }
+  if ("note" in body && body.note !== null) {
+    if (typeof body.note !== "string") return "Enter a valid note";
+    if (body.note.length > MAX_NOTE) return `Note must be at most ${MAX_NOTE} characters`;
+  }
+  return null;
+}
+
+export function transactionRoutes(repo: TransactionsRepo, accountsRepo: AccountsRepo, categoriesRepo: CategoriesRepo) {
+  /** Resolves `categoryId` from a body: undefined = not given, null = clear, string = the user's category. */
+  async function resolveCategory(userId: string, body: Body): Promise<{ ok: true; id?: string | null } | { ok: false }> {
+    if (!("categoryId" in body)) return { ok: true };
+    if (body.categoryId === null) return { ok: true, id: null };
+    if (!isUuid(body.categoryId) || !(await categoriesRepo.get(userId, body.categoryId))) return { ok: false };
+    return { ok: true, id: body.categoryId };
+  }
+
   return new Hono<AuthEnv>()
     .get("/transactions", async (c) => {
       const month = c.req.query("month");
@@ -17,20 +53,21 @@ export function transactionRoutes(repo: TransactionsRepo, accountsRepo: Accounts
       const body = await readJson(c);
       const account = isUuid(body.accountId) ? await accountsRepo.get(userId, body.accountId) : null;
       if (!account) return notFound(c);
-      if (!isValidIsoDate(body.date)) return unprocessable(c, "Enter a valid date");
-      if (!Number.isInteger(body.amount) || body.amount === 0) return unprocessable(c, "Enter a valid amount");
-      if (typeof body.description !== "string" || !body.description.trim()) {
-        return unprocessable(c, "Description is required");
-      }
+      const required = { amount: body.amount, date: body.date, description: body.description, ...body };
+      const err = fieldError(required);
+      if (err) return unprocessable(c, err);
+      const category = await resolveCategory(userId, body);
+      if (!category.ok) return unprocessable(c, "Unknown category");
       const created = await repo.create(userId, {
         accountId: account.id,
-        date: body.date,
+        date: body.date as string,
         amount: body.amount as number,
         currency: account.currency,
-        description: body.description.trim(),
-        categoryId: null,
-        categorySource: null,
+        description: (body.description as string).trim(),
+        categoryId: category.id ?? null,
+        categorySource: category.id ? "user" : null,
         source: "manual",
+        note: (body.note as string | null | undefined) ?? null,
       });
       return c.json(created, 201);
     })
@@ -42,15 +79,35 @@ export function transactionRoutes(repo: TransactionsRepo, accountsRepo: Accounts
     .patch("/transactions/:id", async (c) => {
       const userId = c.var.user.id;
       const id = c.req.param("id");
-      if (!isUuid(id) || !(await repo.get(userId, id))) return notFound(c);
+      const existing = isUuid(id) ? await repo.get(userId, id) : null;
+      if (!existing) return notFound(c);
       const body = await readJson(c);
+      if (existing.source === "bank" && Object.keys(body).some((k) => !BANK_EDITABLE.has(k))) {
+        return unprocessable(c, "Bank transactions can only change category and note");
+      }
+      const err = fieldError(body);
+      if (err) return unprocessable(c, err);
+      const category = await resolveCategory(userId, body);
+      if (!category.ok) return unprocessable(c, "Unknown category");
+
       const patch: TransactionPatch = {};
-      if (typeof body.note === "string" || body.note === null) patch.note = body.note as string | null;
+      if ("amount" in body) patch.amount = body.amount as number;
+      if ("date" in body) patch.date = body.date as string;
+      if ("description" in body) patch.description = (body.description as string).trim();
+      if ("note" in body) patch.note = body.note as string | null;
+      if (category.id !== undefined) {
+        patch.categoryId = category.id;
+        patch.categorySource = "user"; // set by hand: rules never overwrite it
+      }
       return c.json(await repo.update(userId, id, patch));
     })
     .delete("/transactions/:id", async (c) => {
+      const userId = c.var.user.id;
       const id = c.req.param("id");
-      if (!isUuid(id) || !(await repo.remove(c.var.user.id, id))) return notFound(c);
+      const existing = isUuid(id) ? await repo.get(userId, id) : null;
+      if (!existing) return notFound(c);
+      if (existing.source === "bank") return unprocessable(c, "Bank transactions cannot be deleted");
+      await repo.remove(userId, id);
       return c.body(null, 204);
     });
 }

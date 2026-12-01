@@ -3,8 +3,10 @@ import type { Auth } from "./auth";
 import type { Db } from "./db/client";
 import { requireSession } from "./middleware/session";
 import { accountsRepo } from "./repos/accounts";
+import { categoriesRepo } from "./repos/categories";
 import { transactionsRepo } from "./repos/transactions";
 import { accountRoutes } from "./routes/accounts";
+import { categoryRoutes } from "./routes/categories";
 import { healthRoutes } from "./routes/health";
 import { meRoutes } from "./routes/me";
 import { transactionRoutes } from "./routes/transactions";
@@ -28,9 +30,11 @@ export function createApp(deps: AppDeps) {
   authed.use("*", requireSession(auth));
   const accounts = accountsRepo(db);
   const transactions = transactionsRepo(db);
+  const categories = categoriesRepo(db);
   authed.route("/", meRoutes());
   authed.route("/", accountRoutes(accounts));
-  authed.route("/", transactionRoutes(transactions, accounts));
+  authed.route("/", categoryRoutes(categories));
+  authed.route("/", transactionRoutes(transactions, accounts, categories));
   app.route("/", authed);
 
   return app;

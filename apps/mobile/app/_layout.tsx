@@ -19,6 +19,8 @@ function RootNavigator() {
       <Stack.Protected guard={signedIn}>
         <Stack.Screen name="(tabs)" />
         <Stack.Screen name="add-account" options={{ presentation: "modal" }} />
+        <Stack.Screen name="transaction/new" options={{ presentation: "modal" }} />
+        <Stack.Screen name="transaction/[id]" options={{ presentation: "modal" }} />
       </Stack.Protected>
       <Stack.Protected guard={!signedIn}>
         <Stack.Screen name="(auth)" />

@@ -29,3 +29,15 @@ export function isValidIsoDate(value: unknown): value is string {
 export function isValidMonth(value: unknown): value is string {
   return typeof value === "string" && /^\d{4}-(0[1-9]|1[0-2])$/.test(value);
 }
+
+/** "2026-11-22" → "22 Nov". */
+export function formatDayHeader(isoDate: string): string {
+  return new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "short", timeZone: "UTC" }).format(
+    new Date(`${isoDate}T00:00:00Z`),
+  );
+}
+
+/** Today as "YYYY-MM-DD" (UTC). */
+export function today(): string {
+  return new Date().toISOString().slice(0, 10);
+}
