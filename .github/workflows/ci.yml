@@ -1,0 +1,23 @@
+name: CI
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  checks:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: Types
+        run: npm run types
+      - name: Lint
+        run: npm run lint
+      - name: Test
+        # API tests start PostgreSQL 17 with Testcontainers (Docker is available on the runner).
+        run: npm run test

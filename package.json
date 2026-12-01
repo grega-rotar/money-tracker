@@ -1,0 +1,27 @@
+{
+  "name": "money-tracker",
+  "private": true,
+  "version": "0.0.0",
+  "workspaces": [
+    "packages/*",
+    "apps/*"
+  ],
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "test": "npm run test --workspaces --if-present",
+    "types": "npm run types --workspaces --if-present",
+    "lint": "eslint .",
+    "web": "npm run web -w apps/mobile",
+    "api": "npm run dev -w apps/api",
+    "seed:dev": "npm run seed:dev -w apps/api --"
+  },
+  "devDependencies": {
+    "eslint": "^9.39.5",
+    "eslint-config-expo": "~58.0.4",
+    "globals": "^17.14.0",
+    "typescript": "~6.0.3",
+    "typescript-eslint": "^8.74.0"
+  }
+}

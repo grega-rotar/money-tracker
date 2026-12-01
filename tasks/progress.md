@@ -1,0 +1,29 @@
+# Money Tracker v1 — build progress
+
+Full-build run on branch `v1-build`. One line per story in build order. A new session resumes from the first story that isn't DONE.
+
+| Story | Title | Status | Commit | NOT RUN / FAIL |
+|---|---|---|---|---|
+| US-001 | Monorepo scaffold and quality gates | NOT STARTED | | |
+| US-002 | Sign up, log in, log out (Better Auth) | NOT STARTED | | |
+| US-018 | Email verification and password reset | NOT STARTED | | |
+| US-003 | Per-user data isolation | NOT STARTED | | |
+| US-004 | Accounts | NOT STARTED | | |
+| US-005 | Add, edit and delete a transaction by hand | NOT STARTED | | |
+| US-006 | Transaction list with search, filters and pagination | NOT STARTED | | |
+| US-007 | Categories | NOT STARTED | | |
+| US-008 | Automatic categorisation (merchant rules) | NOT STARTED | | |
+| US-016 | Transfers between own accounts | NOT STARTED | | |
+| US-014 | Multi-currency with base-currency totals | NOT STARTED | | |
+| US-009 | Revolut CSV import | NOT STARTED | | |
+| US-013 | Monthly summary and charts | NOT STARTED | | |
+| US-012 | Monthly budgets | NOT STARTED | | |
+| US-015 | Recurring payments and subscriptions | NOT STARTED | | |
+| US-010 | Connect a bank (Revolut via open banking) | NOT STARTED | | |
+| US-011 | Bank sync | NOT STARTED | | |
+| US-017 | Export and delete my data | NOT STARTED | | |
+
+## Environment notes
+
+- Docker is used through `sg docker -c "<cmd>"` (the session's shell does not carry the docker group).
+- No Android emulator, adb or Maestro on this machine: every `[android]` criterion is NOT RUN.
