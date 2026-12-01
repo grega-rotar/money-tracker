@@ -1,8 +1,8 @@
 import { router, useLocalSearchParams } from "expo-router";
 import { useState } from "react";
-import { Body, Button, ErrorText, Heading, LinkText, Screen, TextField } from "../../components/ui";
-import { authClient } from "../../lib/auth-client";
-import { authErrorMessage } from "../../lib/auth-errors";
+import { Body, Button, ErrorText, Heading, LinkText, Screen, TextField } from "../components/ui";
+import { authClient } from "../lib/auth-client";
+import { authErrorMessage } from "../lib/auth-errors";
 
 export default function ResetPasswordScreen() {
   const { token } = useLocalSearchParams<{ token?: string }>();
@@ -35,6 +35,8 @@ export default function ResetPasswordScreen() {
       );
       return;
     }
+    // The server revoked every session; drop this device's too so Log in is reachable.
+    await authClient.signOut().catch(() => {});
     setDone(true);
   }
 

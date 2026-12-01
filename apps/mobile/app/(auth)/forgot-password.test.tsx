@@ -2,7 +2,7 @@ import { fireEvent, render, screen } from "@testing-library/react-native";
 import { mockFetch } from "../../test/mock-fetch";
 import ForgotPasswordScreen from "./forgot-password";
 import LoginScreen from "./login";
-import ResetPasswordScreen from "./reset-password";
+import ResetPasswordScreen from "../reset-password";
 
 const mockPush = jest.fn();
 jest.mock("expo-router", () => ({
@@ -50,7 +50,10 @@ describe("Reset password", () => {
   });
 
   it("sends the token and shows Password changed", async () => {
-    const calls = mockFetch({ "POST /api/auth/reset-password": { status: 200, body: { status: true } } });
+    const calls = mockFetch({
+      "POST /api/auth/reset-password": { status: 200, body: { status: true } },
+      "POST /api/auth/sign-out": { status: 200, body: { success: true } },
+    });
     await render(<ResetPasswordScreen />);
     await fireEvent.changeText(screen.getByLabelText("New password"), "new-horse-battery-7");
     await fireEvent.changeText(screen.getByLabelText("Confirm password"), "new-horse-battery-7");
@@ -60,5 +63,7 @@ describe("Reset password", () => {
       newPassword: "new-horse-battery-7",
       token: "reset-token-123",
     });
+    // The server ends every session on reset; the app signs out too so Log in is reachable.
+    expect(calls.some((c) => c.path === "/api/auth/sign-out")).toBe(true);
   });
 });
