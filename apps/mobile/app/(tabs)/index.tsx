@@ -8,6 +8,7 @@ import { EmptyState, InlineRetry, SkeletonRows } from "../../components/States";
 import { TrendChart } from "../../components/TrendChart";
 import { Body, Screen } from "../../components/ui";
 import { api } from "../../lib/api";
+import { useBankConnections } from "../../lib/queries";
 import { useColors } from "../../lib/theme";
 import type { Summary } from "../../lib/types";
 
@@ -19,6 +20,8 @@ export default function HomeScreen() {
     queryKey: ["summary", { month }],
     queryFn: () => api<Summary>(`/summary?month=${month}`),
   });
+  const banks = useBankConnections();
+  const expired = banks.data?.find((b) => b.status === "expired");
   const setMonth = (m: string) => router.setParams({ month: m });
   const add = () => router.push({ pathname: "/transaction/new", params: { month } });
 
@@ -36,6 +39,17 @@ export default function HomeScreen() {
         </Pressable>
       </View>
 
+      {expired ? (
+        <Pressable
+          accessibilityRole="link"
+          onPress={() => router.push("/settings/banks")}
+          style={[styles.banner, { backgroundColor: c.surface, borderColor: c.danger }]}
+        >
+          <Text style={{ color: c.danger, fontSize: 15, fontWeight: "600" }}>
+            {`${expired.institutionName} connection expired — Reconnect`}
+          </Text>
+        </Pressable>
+      ) : null}
       {summary.isPending ? (
         <SkeletonRows count={3} />
       ) : summary.isError ? (
@@ -86,4 +100,5 @@ const styles = StyleSheet.create({
   row: { flexDirection: "row", gap: 16, flexWrap: "wrap" },
   secondary: { fontSize: 16, fontVariant: ["tabular-nums"] },
   card: { borderWidth: 1, borderRadius: 12, padding: 16, gap: 12 },
+  banner: { borderWidth: 1, borderRadius: 10, padding: 12 },
 });

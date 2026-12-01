@@ -1,7 +1,9 @@
 import type { ReactNode } from "react";
 import {
   ActivityIndicator,
+  Platform,
   Pressable,
+  RefreshControl,
   ScrollView,
   StyleSheet,
   Text,
@@ -11,7 +13,18 @@ import {
 } from "react-native";
 import { useColors } from "../lib/theme";
 
-export function Screen({ children, scroll = true }: { children: ReactNode; scroll?: boolean }) {
+export function Screen({
+  children,
+  scroll = true,
+  refreshing,
+  onRefresh,
+}: {
+  children: ReactNode;
+  scroll?: boolean;
+  /** Native pull-to-refresh (web shows its own Refresh button). */
+  refreshing?: boolean;
+  onRefresh?: () => void;
+}) {
   const c = useColors();
   if (!scroll) {
     return <View style={[styles.screen, { backgroundColor: c.background }]}>{children}</View>;
@@ -21,6 +34,9 @@ export function Screen({ children, scroll = true }: { children: ReactNode; scrol
       style={{ backgroundColor: c.background }}
       contentContainerStyle={styles.screen}
       keyboardShouldPersistTaps="handled"
+      refreshControl={
+        onRefresh && Platform.OS !== "web" ? <RefreshControl refreshing={Boolean(refreshing)} onRefresh={onRefresh} /> : undefined
+      }
     >
       {children}
     </ScrollView>

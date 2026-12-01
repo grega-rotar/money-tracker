@@ -47,7 +47,9 @@ export class MockEnableBanking implements BankProvider {
   private expired = false;
   private sessions = 0;
 
-  constructor(private readonly opts: { authBaseUrl?: string; validDays?: number; now?: () => number } = {}) {}
+  constructor(
+    private readonly opts: { authBaseUrl?: string; validDays?: number; now?: () => number; fetchDelayMs?: number } = {},
+  ) {}
 
   advance() {
     this.advanced = true;
@@ -100,6 +102,7 @@ export class MockEnableBanking implements BankProvider {
 
   async fetchTransactions(sessionId: string, accountUid: string, dateFrom: string): Promise<BankTransaction[]> {
     this.calls.push({ method: "fetchTransactions", args: [sessionId, accountUid, dateFrom] });
+    if (this.opts.fetchDelayMs) await new Promise((r) => setTimeout(r, this.opts.fetchDelayMs));
     if (this.expired) throw new ConsentExpiredError("Consent expired");
     if (accountUid !== "rev-eur") return [];
     const rows = (list: [string, number, string][], status: "booked" | "pending", prefix: string) =>

@@ -1,6 +1,7 @@
 import { randomBytes } from "node:crypto";
 import { Hono } from "hono";
-import { CONSENT_DAYS, type BankProvider } from "../bank/provider";
+import { CONSENT_DAYS, ConsentExpiredError, type BankProvider } from "../bank/provider";
+import { bankSyncService, MANUAL_SYNC_INTERVAL_MS } from "../services/bank-sync";
 import { encryptSecret, decryptSecret } from "../crypto";
 import type { Db } from "../db/client";
 import { accounts } from "../db/schema";
@@ -56,6 +57,26 @@ export function bankRoutes(deps: BankDeps) {
         validUntil: new Date(Date.now() + CONSENT_DAYS * 86_400_000),
       });
       return c.json({ authUrl: url });
+    })
+    .post("/bank/connections/:id/sync", async (c) => {
+      const userId = c.var.user.id;
+      const id = c.req.param("id");
+      const row = isUuid(id) ? await repo.getRow(userId, id) : null;
+      if (!row) return notFound(c);
+      if (row.status !== "active") return c.json({ error: "Bank connection is not active" }, 409);
+      const elapsed = row.lastSyncedAt ? Date.now() - row.lastSyncedAt.getTime() : Infinity;
+      if (elapsed < MANUAL_SYNC_INTERVAL_MS) {
+        const minutes = Math.ceil((MANUAL_SYNC_INTERVAL_MS - elapsed) / 60_000);
+        return c.json({ error: `Synced recently. Try again in ${minutes} ${minutes === 1 ? "minute" : "minutes"}.` }, 429);
+      }
+      try {
+        return c.json(await bankSyncService({ db: deps.db, bank: provider, bankTokenKey: deps.tokenKey }).syncConnection(row));
+      } catch (e) {
+        if (e instanceof ConsentExpiredError) {
+          return c.json({ error: `${row.institutionName} connection expired. Reconnect it.` }, 409);
+        }
+        throw e;
+      }
     })
     .delete("/bank/connections/:id", async (c) => {
       const userId = c.var.user.id;

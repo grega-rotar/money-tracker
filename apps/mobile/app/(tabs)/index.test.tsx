@@ -95,4 +95,31 @@ describe("Home tab", () => {
     await renderWithClient(<HomeScreen />);
     expect(await screen.findByText("No transactions yet")).toBeOnTheScreen();
   });
+
+  it("warns about an expired bank connection and links to Banks", async () => {
+    mockFetch({
+      "GET /api/summary": { status: 200, body: NOVEMBER },
+      "GET /api/bank/connections": {
+        status: 200,
+        body: { items: [{ id: "b1", institutionId: "SI:Revolut", institutionName: "Revolut", status: "expired", validUntil: null, lastSyncedAt: null }] },
+      },
+    });
+    await renderWithClient(<HomeScreen />);
+    const banner = await screen.findByText("Revolut connection expired — Reconnect");
+    await fireEvent.press(banner);
+    expect(router.push).toHaveBeenCalledWith("/settings/banks");
+  });
+
+  it("shows no banner while connections are fine", async () => {
+    mockFetch({
+      "GET /api/summary": { status: 200, body: NOVEMBER },
+      "GET /api/bank/connections": {
+        status: 200,
+        body: { items: [{ id: "b1", institutionId: "SI:Revolut", institutionName: "Revolut", status: "active", validUntil: null, lastSyncedAt: null }] },
+      },
+    });
+    await renderWithClient(<HomeScreen />);
+    await screen.findByText("Spent €1,200.30");
+    expect(screen.queryByText(/connection expired/)).toBeNull();
+  });
 });

@@ -1,6 +1,6 @@
 import { addMonths, formatDayHeader, formatMonth, isValidMonth, monthOf } from "@money/core";
 import Ionicons from "@expo/vector-icons/Ionicons";
-import { useInfiniteQuery } from "@tanstack/react-query";
+import { useInfiniteQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { router, useLocalSearchParams } from "expo-router";
 import { useEffect, useState } from "react";
 import { Pressable, StyleSheet, Text, View } from "react-native";
@@ -8,8 +8,9 @@ import { Chips } from "../../components/Chips";
 import { EmptyState, InlineRetry, SkeletonRows } from "../../components/States";
 import { TransactionRow } from "../../components/TransactionRow";
 import { Button, Screen, TextField } from "../../components/ui";
-import { api } from "../../lib/api";
-import { useAccounts, useCategories } from "../../lib/queries";
+import { useToast } from "../../components/Toast";
+import { api, ApiError } from "../../lib/api";
+import { TRANSACTION_DEPENDENT_KEYS, useAccounts, useBankConnections, useCategories } from "../../lib/queries";
 import { useColors } from "../../lib/theme";
 import type { Transaction } from "../../lib/types";
 
@@ -32,6 +33,26 @@ export default function TransactionsScreen() {
   const q = params.q || undefined;
   const categories = useCategories();
   const accounts = useAccounts();
+  const banks = useBankConnections();
+  const active = banks.data?.filter((b) => b.status === "active") ?? [];
+  const queryClient = useQueryClient();
+  const toast = useToast();
+  const refresh = useMutation({
+    mutationFn: async () => {
+      let added = 0;
+      for (const b of active) added += (await api<{ added: number }>(`/bank/connections/${b.id}/sync`, { method: "POST" })).added;
+      return added;
+    },
+    onSuccess: async (added) => {
+      await Promise.all(TRANSACTION_DEPENDENT_KEYS.map((queryKey) => queryClient.invalidateQueries({ queryKey })));
+      await queryClient.invalidateQueries({ queryKey: ["bank-connections"] });
+      toast(added === 1 ? "1 new transaction" : `${added} new transactions`);
+    },
+    onError: async (e) => {
+      await queryClient.invalidateQueries({ queryKey: ["bank-connections"] });
+      toast(e instanceof ApiError ? e.message : "Couldn't refresh. Try again.");
+    },
+  });
 
   // The search box updates the URL (?q=) shortly after typing stops.
   const [search, setSearch] = useState(q ?? "");
@@ -71,7 +92,7 @@ export default function TransactionsScreen() {
   const filtered = Boolean(category || account);
 
   return (
-    <Screen>
+    <Screen refreshing={refresh.isPending} onRefresh={active.length ? () => refresh.mutate() : undefined}>
       <View style={styles.header}>
         <Pressable accessibilityRole="button" accessibilityLabel="Previous month" onPress={() => setMonth(addMonths(month, -1))} hitSlop={10}>
           <Ionicons name="chevron-back" size={22} color={c.text} />
@@ -83,6 +104,17 @@ export default function TransactionsScreen() {
           <Ionicons name="chevron-forward" size={22} color={c.text} />
         </Pressable>
         <View style={{ flex: 1 }} />
+        {active.length ? (
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel="Refresh"
+            onPress={() => refresh.mutate()}
+            disabled={refresh.isPending}
+            style={[styles.add, { backgroundColor: c.surface }]}
+          >
+            <Ionicons name="refresh" size={22} color={c.primary} />
+          </Pressable>
+        ) : null}
         <Pressable
           accessibilityRole="button"
           accessibilityLabel="Add transaction"

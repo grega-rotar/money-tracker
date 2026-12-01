@@ -64,3 +64,12 @@ export interface BudgetLine {
   percent: number;
   status: "ok" | "warning" | "over";
 }
+
+export interface BankConnection {
+  id: string;
+  institutionId: string;
+  institutionName: string;
+  status: "pending" | "active" | "expired" | "failed" | "revoked";
+  validUntil: string | null;
+  lastSyncedAt: string | null;
+}

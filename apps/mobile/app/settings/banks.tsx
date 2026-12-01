@@ -1,4 +1,4 @@
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useLocalSearchParams } from "expo-router";
 import * as WebBrowser from "expo-web-browser";
 import { useEffect, useState } from "react";
@@ -7,16 +7,10 @@ import { EmptyState, InlineRetry, SkeletonRows } from "../../components/States";
 import { useToast } from "../../components/Toast";
 import { Button, ErrorText, Heading, LinkText, Screen } from "../../components/ui";
 import { api, ApiError } from "../../lib/api";
+import { useBankConnections } from "../../lib/queries";
+import type { BankConnection } from "../../lib/types";
 import { useColors } from "../../lib/theme";
 
-export interface BankConnection {
-  id: string;
-  institutionId: string;
-  institutionName: string;
-  status: "pending" | "active" | "expired" | "failed" | "revoked";
-  validUntil: string | null;
-  lastSyncedAt: string | null;
-}
 
 const REVOLUT = "SI:Revolut";
 
@@ -41,12 +35,6 @@ export function badgeText(c: BankConnection): string {
   }
 }
 
-export function useBankConnections() {
-  return useQuery({
-    queryKey: ["bank-connections"],
-    queryFn: () => api<{ items: BankConnection[] }>("/bank/connections").then((r) => r.items),
-  });
-}
 
 export default function BanksScreen() {
   const c = useColors();

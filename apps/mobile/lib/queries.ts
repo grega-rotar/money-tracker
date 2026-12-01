@@ -1,6 +1,6 @@
 import { useQuery } from "@tanstack/react-query";
 import { api } from "./api";
-import type { Account, Category, Transaction } from "./types";
+import type { Account, BankConnection, Category, Transaction } from "./types";
 
 export function useAccounts() {
   return useQuery({
@@ -26,3 +26,10 @@ export function useTransaction(id: string | undefined) {
 
 /** Query keys whose data changes when a transaction is added, edited or deleted. */
 export const TRANSACTION_DEPENDENT_KEYS = [["transactions"], ["transaction"], ["accounts"], ["summary"], ["budgets"], ["recurring"]];
+
+export function useBankConnections() {
+  return useQuery({
+    queryKey: ["bank-connections"],
+    queryFn: () => api<{ items: BankConnection[] }>("/bank/connections").then((r) => r.items),
+  });
+}
