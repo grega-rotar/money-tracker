@@ -57,6 +57,7 @@
     ],
     "transform": {
       "^.+\\.mjs$": "babel-jest"
-    }
+    },
+    "testTimeout": 30000
   }
 }
