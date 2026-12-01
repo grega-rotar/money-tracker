@@ -143,7 +143,8 @@ describe("per-user data isolation", () => {
       const ids = new Set(text.match(UUID) ?? []);
       for (const id of borIds()) expect(ids.has(id)).toBe(false);
       for (const id of r.ownIds(e)) expect(ids.has(id)).toBe(true);
-      expect(text).not.toContain("-9900");
+      // Bor's Mercator amount, as a value (not a UUID segment such as "…-9900-…").
+      expect(text).not.toMatch(/(?<![0-9a-f])-(9900|99\.00)(?![0-9-])/i);
     });
   });
 

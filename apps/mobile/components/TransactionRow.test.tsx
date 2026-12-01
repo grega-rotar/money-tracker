@@ -51,4 +51,11 @@ describe("TransactionRow", () => {
     await view.rerender(<TransactionRow tx={base} />);
     expect(StyleSheet.flatten(screen.getByTestId("transaction-amount").props.style).color).toBe("#111418");
   });
+
+  it("shows Uncategorised with the grey dot when categoryId is null", async () => {
+    await render(<TransactionRow tx={{ ...base, description: "Market stall", amount: -1200, categoryId: null, categoryName: null }} />);
+    expect(screen.getByTestId("transaction-label")).toHaveTextContent("Uncategorised");
+    const dot = screen.getByTestId("uncategorised-dot");
+    expect(StyleSheet.flatten(dot.props.style).backgroundColor).toBe("#8A8F98");
+  });
 });

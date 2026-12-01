@@ -1,12 +1,12 @@
 import { expo } from "@better-auth/expo";
 import { BASE_ERROR_CODES } from "@better-auth/core/error";
-import { DEFAULT_CATEGORIES } from "@money/core";
 import { betterAuth } from "better-auth";
 import { drizzleAdapter } from "better-auth/adapters/drizzle";
 import { APIError, createAuthMiddleware } from "better-auth/api";
 import { jwtVerify } from "jose";
 import * as z from "zod";
 import type { Db } from "./db/client";
+import { defaultCategoryRows } from "./db/default-categories";
 import * as schema from "./db/schema";
 import type { Mailer } from "./mail";
 
@@ -169,9 +169,7 @@ export function createAuth(deps: AuthDeps) {
       user: {
         create: {
           after: async (user) => {
-            await db
-              .insert(schema.categories)
-              .values(DEFAULT_CATEGORIES.map((c) => ({ ...c, userId: user.id })));
+            await db.insert(schema.categories).values(defaultCategoryRows(user.id));
           },
         },
       },

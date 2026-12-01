@@ -1,9 +1,9 @@
-import { DEFAULT_CATEGORIES } from "@money/core";
 import { DEV_SEED, SEED_PASSWORD, type SeedUser } from "@money/core/fixtures/dev-seed.ts";
 import { hashPassword } from "better-auth/crypto";
 import { sql } from "drizzle-orm";
 import { randomUUID } from "node:crypto";
 import type { Db } from "./client";
+import { defaultCategoryRows } from "./default-categories";
 import * as s from "./schema";
 
 export interface SeededUser {
@@ -48,7 +48,7 @@ export async function seedDatabase(db: Db): Promise<Seeded> {
 
     const cats = await db
       .insert(s.categories)
-      .values(DEFAULT_CATEGORIES.map((c) => ({ ...c, userId })))
+      .values(defaultCategoryRows(userId))
       .returning({ id: s.categories.id, name: s.categories.name });
     const categories = Object.fromEntries(cats.map((c) => [c.name, c.id]));
 
