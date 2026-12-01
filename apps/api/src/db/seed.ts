@@ -16,12 +16,13 @@ export interface SeededUser {
 
 export type Seeded = Record<SeedUser["key"], SeededUser>;
 
-/** Removes every row from every table (local development and tests only). */
+/**
+ * Removes all user data (local development and tests only). Built-in merchant rules
+ * (user_id null) come from a migration and stay.
+ */
 export async function resetDatabase(db: Db): Promise<void> {
-  await db.execute(sql`
-    TRUNCATE users, sessions, auth_accounts, verifications, rate_limits, accounts, transactions,
-      categories, merchant_rules, budgets, fx_rates, bank_connections, imports, recurring_series
-    RESTART IDENTITY CASCADE`);
+  await db.execute(sql`DELETE FROM users`); // cascades to every table with a user_id
+  await db.execute(sql`TRUNCATE verifications, rate_limits, fx_rates`);
 }
 
 /** Inserts the PRD §12 dev seed. Users can sign in with SEED_PASSWORD. */

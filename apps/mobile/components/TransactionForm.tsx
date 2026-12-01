@@ -1,6 +1,7 @@
 import { parseAmount, toInputAmount } from "@money/core";
 import { useState } from "react";
-import { Switch, Text, View } from "react-native";
+import Ionicons from "@expo/vector-icons/Ionicons";
+import { Pressable, Switch, Text, View } from "react-native";
 import type { Account, Category } from "../lib/types";
 import { useColors } from "../lib/theme";
 import { Chips } from "./Chips";
@@ -14,6 +15,8 @@ export interface TransactionFormValues {
   description: string;
   categoryId: string | null;
   note: string | null;
+  /** "Always categorise <merchant> as <category>" was ticked. */
+  applyToMerchant?: boolean;
 }
 
 export function TransactionForm({
@@ -23,6 +26,7 @@ export function TransactionForm({
   defaultDate,
   bankLocked = false,
   submitError,
+  offerMerchantRule = false,
   onSubmit,
 }: {
   accounts: Account[];
@@ -32,6 +36,8 @@ export function TransactionForm({
   /** Bank transactions: only category and note can change. */
   bankLocked?: boolean;
   submitError?: string | null;
+  /** Editing: offer to turn a category change into a merchant rule. */
+  offerMerchantRule?: boolean;
   onSubmit: (values: TransactionFormValues) => Promise<void> | void;
 }) {
   const c = useColors();
@@ -47,6 +53,10 @@ export function TransactionForm({
   const [note, setNote] = useState(initial?.note ?? "");
   const [error, setError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
+  const [applyToMerchant, setApplyToMerchant] = useState(true);
+  const newCategory = categories.find((cat) => cat.id === categoryId) ?? null;
+  const showRule = offerMerchantRule && newCategory !== null && categoryId !== (initial?.categoryId ?? null);
+  const ruleLabel = newCategory ? `Always categorise "${description.trim() || initial?.description || ""}" as ${newCategory.name}` : "";
 
   async function submit() {
     setError(null);
@@ -64,6 +74,7 @@ export function TransactionForm({
         description: description.trim(),
         categoryId,
         note: note.trim() ? note.trim() : null,
+        ...(showRule ? { applyToMerchant } : {}),
       });
     } finally {
       setSaving(false);
@@ -105,6 +116,18 @@ export function TransactionForm({
         value={categoryId}
         onChange={setCategoryId}
       />
+      {showRule ? (
+        <Pressable
+          accessibilityRole="checkbox"
+          accessibilityLabel={ruleLabel}
+          accessibilityState={{ checked: applyToMerchant }}
+          onPress={() => setApplyToMerchant((v) => !v)}
+          style={{ flexDirection: "row", alignItems: "center", gap: 8 }}
+        >
+          <Ionicons name={applyToMerchant ? "checkbox" : "square-outline"} size={22} color={c.primary} />
+          <Text style={{ color: c.text, fontSize: 15, flexShrink: 1 }}>{ruleLabel}</Text>
+        </Pressable>
+      ) : null}
       <TextField label="Date" value={date} onChangeText={setDate} placeholder="YYYY-MM-DD" editable={!bankLocked} />
       <TextField label="Description" value={description} onChangeText={setDescription} maxLength={200} editable={!bankLocked} />
       <TextField label="Note" value={note} onChangeText={setNote} maxLength={500} />

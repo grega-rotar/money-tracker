@@ -4,6 +4,7 @@ import { isUuid, notFound, readJson, unprocessable } from "../http";
 import type { AccountsRepo } from "../repos/accounts";
 import type { CategoriesRepo } from "../repos/categories";
 import { InvalidCursorError, type TransactionPatch, type TransactionsRepo } from "../repos/transactions";
+import type { Categoriser } from "../services/categoriser";
 import type { AuthEnv } from "../types";
 
 const MAX_DESCRIPTION = 200;
@@ -33,7 +34,12 @@ function fieldError(body: Body): string | null {
   return null;
 }
 
-export function transactionRoutes(repo: TransactionsRepo, accountsRepo: AccountsRepo, categoriesRepo: CategoriesRepo) {
+export function transactionRoutes(
+  repo: TransactionsRepo,
+  accountsRepo: AccountsRepo,
+  categoriesRepo: CategoriesRepo,
+  categoriser: Categoriser,
+) {
   /** Resolves `categoryId` from a body: undefined = not given, null = clear, string = the user's category. */
   async function resolveCategory(userId: string, body: Body): Promise<{ ok: true; id?: string | null } | { ok: false }> {
     if (!("categoryId" in body)) return { ok: true };
@@ -111,7 +117,10 @@ export function transactionRoutes(repo: TransactionsRepo, accountsRepo: Accounts
         patch.categoryId = category.id;
         patch.categorySource = "user"; // set by hand: rules never overwrite it
       }
-      return c.json(await repo.update(userId, id, patch));
+      const updated = await repo.update(userId, id, patch);
+      // "Always categorise <merchant> as <category>" (PRD US-008).
+      if (body.applyToMerchant === true && category.id) await categoriser.learn(userId, existing.description, category.id);
+      return c.json(updated);
     })
     .delete("/transactions/:id", async (c) => {
       const userId = c.var.user.id;

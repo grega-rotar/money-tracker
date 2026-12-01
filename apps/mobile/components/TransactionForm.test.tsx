@@ -8,6 +8,7 @@ const ACCOUNTS = [
 const CATEGORIES = [
   { id: "cat-eat", name: "Eating out", icon: "restaurant", color: "#EF6C00" },
   { id: "cat-gro", name: "Groceries", icon: "cart", color: "#2E7D32" },
+  { id: "cat-shop", name: "Shopping", icon: "bag", color: "#00838F" },
 ];
 
 async function submitWithAmount(typed: string) {
@@ -49,5 +50,43 @@ describe("TransactionForm", () => {
     const onSubmit = await submitWithAmount("");
     expect(onSubmit).not.toHaveBeenCalled();
     expect(screen.getByText("Enter an amount")).toBeOnTheScreen();
+  });
+
+  it("offers Always categorise \"Amazon\" as Shopping, ticked, once the category changes", async () => {
+    const onSubmit = jest.fn<Promise<void>, [TransactionFormValues]>(async () => undefined);
+    await render(
+      <TransactionForm
+        accounts={ACCOUNTS}
+        categories={CATEGORIES}
+        defaultDate="2026-11-15"
+        initial={{ accountId: "acc-usd", amount: -12999, description: "Amazon", date: "2026-11-15", categoryId: null }}
+        offerMerchantRule
+        onSubmit={onSubmit}
+      />,
+    );
+    expect(screen.queryByRole("checkbox")).toBeNull();
+    await fireEvent.press(screen.getByRole("radio", { name: "Shopping" }));
+    const box = screen.getByRole("checkbox", { name: 'Always categorise "Amazon" as Shopping' });
+    expect(box).toBeChecked();
+    await fireEvent.press(screen.getByRole("button", { name: "Save" }));
+    expect(onSubmit.mock.calls[0]![0]).toMatchObject({ categoryId: "cat-shop", applyToMerchant: true });
+  });
+
+  it("sends applyToMerchant false when the box is unticked", async () => {
+    const onSubmit = jest.fn<Promise<void>, [TransactionFormValues]>(async () => undefined);
+    await render(
+      <TransactionForm
+        accounts={ACCOUNTS}
+        categories={CATEGORIES}
+        defaultDate="2026-11-15"
+        initial={{ accountId: "acc-usd", amount: -12999, description: "Amazon", date: "2026-11-15", categoryId: null }}
+        offerMerchantRule
+        onSubmit={onSubmit}
+      />,
+    );
+    await fireEvent.press(screen.getByRole("radio", { name: "Shopping" }));
+    await fireEvent.press(screen.getByRole("checkbox"));
+    await fireEvent.press(screen.getByRole("button", { name: "Save" }));
+    expect(onSubmit.mock.calls[0]![0]).toMatchObject({ applyToMerchant: false });
   });
 });

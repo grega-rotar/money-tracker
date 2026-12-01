@@ -62,6 +62,7 @@ export default function EditTransactionScreen() {
     setError(null);
     const body: Partial<TransactionFormValues> = {};
     if (v.categoryId !== t.categoryId) body.categoryId = v.categoryId;
+    if (v.applyToMerchant !== undefined) body.applyToMerchant = v.applyToMerchant;
     if (v.note !== t.note) body.note = v.note;
     if (!bank) {
       if (v.amount !== t.amount) body.amount = v.amount;
@@ -84,6 +85,7 @@ export default function EditTransactionScreen() {
         defaultDate={t.date}
         initial={t}
         bankLocked={bank}
+        offerMerchantRule
         submitError={error}
         onSubmit={save}
       />

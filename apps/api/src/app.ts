@@ -10,6 +10,7 @@ import { categoryRoutes } from "./routes/categories";
 import { healthRoutes } from "./routes/health";
 import { meRoutes } from "./routes/me";
 import { transactionRoutes } from "./routes/transactions";
+import { categoriser } from "./services/categoriser";
 import type { AuthEnv } from "./types";
 
 export interface AppDeps {
@@ -34,7 +35,7 @@ export function createApp(deps: AppDeps) {
   authed.route("/", meRoutes());
   authed.route("/", accountRoutes(accounts));
   authed.route("/", categoryRoutes(categories));
-  authed.route("/", transactionRoutes(transactions, accounts, categories));
+  authed.route("/", transactionRoutes(transactions, accounts, categories, categoriser(db)));
   app.route("/", authed);
 
   return app;
