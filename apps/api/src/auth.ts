@@ -77,6 +77,8 @@ export interface AuthDeps {
   /** Extra trusted origins, for local development only (e.g. http://localhost:8081). */
   extraTrustedOrigins?: string[];
   mailer: Mailer;
+  /** Called before a user is deleted: revokes their bank connections at the provider. */
+  beforeDeleteUser?: (userId: string) => Promise<void>;
   /** Where delivery failures are reported. Defaults to console.error. */
   logError?: (message: string, meta: Record<string, unknown>) => void;
 }
@@ -113,6 +115,13 @@ export function createAuth(deps: AuthDeps) {
       modelName: "users",
       additionalFields: {
         baseCurrency: { type: "string", required: false, defaultValue: "EUR", input: false },
+      },
+      // POST /auth/delete-user with the password. Every user-data table cascades from users.
+      deleteUser: {
+        enabled: true,
+        beforeDelete: async (user) => {
+          await deps.beforeDeleteUser?.(user.id);
+        },
       },
     },
     session: {

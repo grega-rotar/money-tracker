@@ -9,17 +9,12 @@ import { registerJobs } from "./jobs";
 import { createSmtpMailer } from "./mail";
 import { EnableBankingProvider } from "./bank/enable-banking";
 import type { BankProvider } from "./bank/provider";
+import { bankRevoker } from "./services/bank-revoke";
 
 const db = createDb(env.databaseUrl);
 await runMigrations(db);
 
-const auth = createAuth({
-  db,
-  baseURL: env.betterAuthUrl,
-  secret: env.betterAuthSecret,
-  extraTrustedOrigins: env.extraTrustedOrigins,
-  mailer: createSmtpMailer(env.smtp),
-});
+
 
 let bank: BankProvider;
 if (env.bankProvider === "mock") {
@@ -29,6 +24,15 @@ if (env.bankProvider === "mock") {
 } else {
   bank = new EnableBankingProvider(env.enableBanking);
 }
+
+const auth = createAuth({
+  beforeDeleteUser: bankRevoker(db, bank, env.bankTokenKey),
+  db,
+  baseURL: env.betterAuthUrl,
+  secret: env.betterAuthSecret,
+  extraTrustedOrigins: env.extraTrustedOrigins,
+  mailer: createSmtpMailer(env.smtp),
+});
 
 const app = createApp({ db, auth, bank, bankTokenKey: env.bankTokenKey, publicUrl: env.betterAuthUrl });
 if (process.env.DISABLE_JOBS !== "1") {

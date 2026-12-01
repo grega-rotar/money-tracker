@@ -25,6 +25,7 @@ function RootNavigator() {
         <Stack.Screen name="import" options={{ presentation: "modal" }} />
         <Stack.Screen name="recurring" options={{ headerShown: true, title: "Recurring" }} />
         <Stack.Screen name="settings/banks" options={{ headerShown: true, title: "Banks" }} />
+        <Stack.Screen name="delete-account" options={{ presentation: "modal" }} />
       </Stack.Protected>
       <Stack.Protected guard={!signedIn}>
         <Stack.Screen name="(auth)" />

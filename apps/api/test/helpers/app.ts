@@ -6,6 +6,7 @@ import type { Db } from "../../src/db/client";
 import { createOutbox, type Mailer } from "../../src/mail";
 import type { BankProvider } from "../../src/bank/provider";
 import { MockEnableBanking } from "../mocks/enable-banking";
+import { bankRevoker } from "../../src/services/bank-revoke";
 
 export const TEST_ORIGIN = "https://rovia.net";
 export const TEST_SECRET = "test-secret-test-secret-test-secret-0123456789";
@@ -29,14 +30,15 @@ export interface TestAppOptions {
 
 export function createTestApp(db: Db, opts: TestAppOptions = {}) {
   const outbox = createOutbox(TEST_MAIL_FROM);
+  const bank = opts.bank ?? new MockEnableBanking();
   const auth = createAuth({
+    beforeDeleteUser: bankRevoker(db, bank, TEST_BANK_TOKEN_KEY),
     db,
     baseURL: TEST_ORIGIN,
     secret: TEST_SECRET,
     mailer: opts.mailer ?? outbox,
     logError: opts.logError ?? (() => undefined),
   });
-  const bank = opts.bank ?? new MockEnableBanking();
   const app = createApp({ db, auth, bank, bankTokenKey: TEST_BANK_TOKEN_KEY, publicUrl: TEST_ORIGIN });
   return { app, auth, outbox, bank };
 }

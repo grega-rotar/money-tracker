@@ -1,6 +1,7 @@
 import { COMMON_CURRENCIES } from "@money/core";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { router } from "expo-router";
+import { Platform } from "react-native";
 import { Body, Button, Heading, Screen } from "../../components/ui";
 import { Chips } from "../../components/Chips";
 import { useToast } from "../../components/Toast";
@@ -11,7 +12,11 @@ export default function SettingsScreen() {
   const queryClient = useQueryClient();
   const { data: session } = authClient.useSession();
   const toast = useToast();
-  const me = useQuery({ queryKey: ["me"], queryFn: () => api<{ email: string; baseCurrency: string }>("/me") });
+  const me = useQuery({
+    queryKey: ["me"],
+    queryFn: () => api<{ email: string; baseCurrency: string }>("/me"),
+    enabled: Boolean(session),
+  });
   const setBase = useMutation({
     mutationFn: (baseCurrency: string) => api("/me", { method: "PATCH", body: { baseCurrency } }),
     onSuccess: async () => {
@@ -42,7 +47,11 @@ export default function SettingsScreen() {
       <Button title="Import Revolut CSV" variant="secondary" onPress={() => router.push("/import")} />
       <Button title="Categories" variant="secondary" onPress={() => router.push("/categories")} />
       <Button title="Recurring payments" variant="secondary" onPress={() => router.push("/recurring")} />
+      {Platform.OS === "web" ? (
+        <Button title="Export CSV" variant="secondary" onPress={() => window.location.assign("/api/export.csv")} />
+      ) : null}
       <Button title="Log out" variant="secondary" onPress={logOut} />
+      <Button title="Delete account" variant="danger" onPress={() => router.push("/delete-account")} />
     </Screen>
   );
 }

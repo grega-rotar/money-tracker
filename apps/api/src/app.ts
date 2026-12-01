@@ -3,6 +3,7 @@ import type { Auth } from "./auth";
 import type { BankProvider } from "./bank/provider";
 import { bankConnectionsRepo } from "./repos/bank-connections";
 import { bankCallbackRoute, bankRoutes } from "./routes/bank";
+import { exportRoutes } from "./routes/export";
 import type { Db } from "./db/client";
 import { requireSession } from "./middleware/session";
 import { accountsRepo } from "./repos/accounts";
@@ -67,6 +68,7 @@ export function createApp(deps: AppDeps) {
   authed.route("/", importRoutes(db, transactions, accounts, rules, recurring));
   authed.route("/", recurringRoutes(recurring));
   authed.route("/", bankRoutes(bankDeps));
+  authed.route("/", exportRoutes(db));
   const summaries = summaryService(db, fx);
   authed.route("/", summaryRoutes(summaries));
   authed.route("/", budgetRoutes(budgetsService(db, summaries), categories));
