@@ -22,6 +22,43 @@ export interface TransactionJson {
 export interface TransactionFilters {
   /** "YYYY-MM" */
   month?: string;
+  accountId?: string;
+  categoryId?: string;
+  /** Free-text search: ignores case and diacritics. */
+  q?: string;
+  /** Opaque cursor from a previous page. */
+  cursor?: string;
+  limit?: number;
+}
+
+export const PAGE_SIZE = 50;
+
+interface CursorKey {
+  date: string;
+  createdAt: string;
+  id: string;
+}
+
+export function encodeCursor(k: CursorKey): string {
+  return Buffer.from(JSON.stringify([k.date, k.createdAt, k.id])).toString("base64url");
+}
+
+/** Returns null for a cursor that wasn't produced by encodeCursor. */
+export function decodeCursor(cursor: string): CursorKey | null {
+  try {
+    const v = JSON.parse(Buffer.from(cursor, "base64url").toString("utf8"));
+    if (!Array.isArray(v) || v.length !== 3 || !v.every((x) => typeof x === "string")) return null;
+    const [date, createdAt, id] = v as string[];
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(date!) || Number.isNaN(Date.parse(createdAt!)) || !/^[0-9a-f-]{36}$/i.test(id!)) return null;
+    return { date: date!, createdAt: createdAt!, id: id! };
+  } catch {
+    return null;
+  }
+}
+
+/** Escapes LIKE wildcards so the search matches them literally. */
+function likeEscape(s: string): string {
+  return s.replace(/[\\%_]/g, (ch) => `\\${ch}`);
 }
 
 export interface NewTransaction {
@@ -65,6 +102,8 @@ const columns = {
   note: transactions.note,
 };
 
+export class InvalidCursorError extends Error {}
+
 export function monthRange(month: string): { from: string; to: string } {
   const [y, m] = month.split("-").map(Number);
   const next = m === 12 ? `${y! + 1}-01` : `${y}-${String(m! + 1).padStart(2, "0")}`;
@@ -81,15 +120,38 @@ export function transactionsRepo(db: Db) {
       .leftJoin(categories, eq(categories.id, transactions.categoryId));
 
   return {
-    async list(userId: string, f: TransactionFilters = {}): Promise<TransactionJson[]> {
+    /** One page, newest first. Filters combine with AND. Throws on a malformed cursor. */
+    async list(userId: string, f: TransactionFilters = {}): Promise<{ items: TransactionJson[]; nextCursor: string | null }> {
       const where: SQL[] = [eq(transactions.userId, userId)];
       if (f.month) {
         const { from, to } = monthRange(f.month);
         where.push(gte(transactions.date, from), lt(transactions.date, to));
       }
-      return base()
+      if (f.accountId) where.push(eq(transactions.accountId, f.accountId));
+      if (f.categoryId) where.push(eq(transactions.categoryId, f.categoryId));
+      if (f.q?.trim()) {
+        where.push(sql`"transactions"."search_text" like '%' || lower(unaccent(${likeEscape(f.q.trim())})) || '%'`);
+      }
+      if (f.cursor) {
+        const k = decodeCursor(f.cursor);
+        if (!k) throw new InvalidCursorError();
+        where.push(sql`("transactions"."date", "transactions"."created_at", "transactions"."id")
+          < (${k.date}::date, ${k.createdAt}::timestamptz, ${k.id}::uuid)`);
+      }
+      const limit = f.limit ?? PAGE_SIZE;
+      const rows = await db
+        .select({ ...columns, cursorCreatedAt: sql<string>`"transactions"."created_at"::text` })
+        .from(transactions)
+        .innerJoin(accounts, eq(accounts.id, transactions.accountId))
+        .leftJoin(categories, eq(categories.id, transactions.categoryId))
         .where(and(...where))
-        .orderBy(desc(transactions.date), desc(transactions.createdAt), desc(transactions.id));
+        .orderBy(desc(transactions.date), desc(transactions.createdAt), desc(transactions.id))
+        .limit(limit + 1);
+      const page = rows.slice(0, limit);
+      const last = page.at(-1);
+      const nextCursor =
+        rows.length > limit && last ? encodeCursor({ date: last.date, createdAt: last.cursorCreatedAt, id: last.id }) : null;
+      return { items: page.map(({ cursorCreatedAt: _c, ...t }) => t), nextCursor };
     },
 
     async get(userId: string, id: string): Promise<TransactionJson | null> {

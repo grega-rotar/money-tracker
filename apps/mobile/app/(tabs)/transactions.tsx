@@ -1,12 +1,15 @@
 import { addMonths, formatDayHeader, formatMonth, isValidMonth, monthOf } from "@money/core";
 import Ionicons from "@expo/vector-icons/Ionicons";
-import { useQuery } from "@tanstack/react-query";
+import { useInfiniteQuery } from "@tanstack/react-query";
 import { router, useLocalSearchParams } from "expo-router";
+import { useEffect, useState } from "react";
 import { Pressable, StyleSheet, Text, View } from "react-native";
+import { Chips } from "../../components/Chips";
 import { EmptyState, InlineRetry, SkeletonRows } from "../../components/States";
 import { TransactionRow } from "../../components/TransactionRow";
-import { Screen } from "../../components/ui";
+import { Button, Screen, TextField } from "../../components/ui";
 import { api } from "../../lib/api";
+import { useAccounts, useCategories } from "../../lib/queries";
 import { useColors } from "../../lib/theme";
 import type { Transaction } from "../../lib/types";
 
@@ -22,14 +25,50 @@ function groupByDate(items: Transaction[]): { date: string; items: Transaction[]
 
 export default function TransactionsScreen() {
   const c = useColors();
-  const params = useLocalSearchParams<{ month?: string }>();
+  const params = useLocalSearchParams<{ month?: string; category?: string; account?: string; q?: string }>();
   const month = isValidMonth(params.month) ? params.month : monthOf();
-  const query = useQuery({
-    queryKey: ["transactions", { month }],
-    queryFn: () => api<{ items: Transaction[]; nextCursor: string | null }>(`/transactions?month=${month}`),
+  const category = params.category || undefined;
+  const account = params.account || undefined;
+  const q = params.q || undefined;
+  const categories = useCategories();
+  const accounts = useAccounts();
+
+  // The search box updates the URL (?q=) shortly after typing stops.
+  const [search, setSearch] = useState(q ?? "");
+  const [syncedQ, setSyncedQ] = useState(q);
+  if (q !== syncedQ) {
+    // The URL changed from outside the box (Clear search, back navigation).
+    setSyncedQ(q);
+    setSearch(q ?? "");
+  }
+  useEffect(() => {
+    const next = search.trim() || undefined;
+    if (next === q) return;
+    const t = setTimeout(() => router.setParams({ q: next }), 300);
+    return () => clearTimeout(t);
+  }, [search, q]);
+
+  const query = useInfiniteQuery({
+    queryKey: ["transactions", { month, category, account, q }],
+    initialPageParam: null as string | null,
+    queryFn: ({ pageParam }) => {
+      const p = new URLSearchParams({ month });
+      if (category) p.set("category", category);
+      if (account) p.set("account", account);
+      if (q) p.set("q", q);
+      if (pageParam) p.set("cursor", pageParam);
+      return api<{ items: Transaction[]; nextCursor: string | null }>(`/transactions?${p.toString()}`);
+    },
+    getNextPageParam: (last) => last.nextCursor,
   });
+  const items = query.data?.pages.flatMap((p) => p.items) ?? [];
   const add = () => router.push({ pathname: "/transaction/new", params: { month } });
   const setMonth = (m: string) => router.setParams({ month: m });
+  const clearSearch = () => {
+    setSearch("");
+    router.setParams({ q: undefined });
+  };
+  const filtered = Boolean(category || account);
 
   return (
     <Screen>
@@ -54,14 +93,40 @@ export default function TransactionsScreen() {
         </Pressable>
       </View>
 
+      <TextField label="Search" value={search} onChangeText={setSearch} placeholder="Search descriptions" autoCapitalize="none" />
+      {categories.data ? (
+        <Chips
+          label="Category"
+          options={[{ value: "all", label: "All" }, ...categories.data.map((cat) => ({ value: cat.id, label: cat.name }))]}
+          value={category ?? "all"}
+          onChange={(v) => router.setParams({ category: v === "all" ? undefined : v })}
+        />
+      ) : null}
+      {accounts.data && accounts.data.length > 1 ? (
+        <Chips
+          label="Account"
+          options={[{ value: "all", label: "All" }, ...accounts.data.map((a) => ({ value: a.id, label: a.name }))]}
+          value={account ?? "all"}
+          onChange={(v) => router.setParams({ account: v === "all" ? undefined : v })}
+        />
+      ) : null}
+
       {query.isPending ? (
         <SkeletonRows />
       ) : query.isError ? (
         <InlineRetry what="transactions" onRetry={() => query.refetch()} />
-      ) : query.data.items.length === 0 ? (
+      ) : items.length === 0 && q ? (
+        <EmptyState message={`No transactions match "${q}"`} action="Clear search" onAction={clearSearch} />
+      ) : items.length === 0 && filtered ? (
+        <EmptyState
+          message="No transactions match these filters"
+          action="Clear filters"
+          onAction={() => router.setParams({ category: undefined, account: undefined })}
+        />
+      ) : items.length === 0 ? (
         <EmptyState message={`No transactions in ${formatMonth(month)}`} action="Add transaction" onAction={add} />
       ) : (
-        groupByDate(query.data.items).map((g) => (
+        groupByDate(items).map((g) => (
           <View key={g.date} testID="transaction-group" style={{ gap: 4 }}>
             <Text testID="group-header" style={[styles.groupHeader, { color: c.muted }]}>
               {formatDayHeader(g.date)}
@@ -74,6 +139,9 @@ export default function TransactionsScreen() {
           </View>
         ))
       )}
+      {query.hasNextPage ? (
+        <Button title="Load more" variant="secondary" onPress={() => query.fetchNextPage()} loading={query.isFetchingNextPage} />
+      ) : null}
     </Screen>
   );
 }

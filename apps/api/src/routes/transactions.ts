@@ -3,7 +3,7 @@ import { Hono } from "hono";
 import { isUuid, notFound, readJson, unprocessable } from "../http";
 import type { AccountsRepo } from "../repos/accounts";
 import type { CategoriesRepo } from "../repos/categories";
-import type { TransactionPatch, TransactionsRepo } from "../repos/transactions";
+import { InvalidCursorError, type TransactionPatch, type TransactionsRepo } from "../repos/transactions";
 import type { AuthEnv } from "../types";
 
 const MAX_DESCRIPTION = 200;
@@ -44,9 +44,21 @@ export function transactionRoutes(repo: TransactionsRepo, accountsRepo: Accounts
 
   return new Hono<AuthEnv>()
     .get("/transactions", async (c) => {
-      const month = c.req.query("month");
+      const userId = c.var.user.id;
+      const { month, category, account, q, cursor } = c.req.query();
       if (month !== undefined && !isValidMonth(month)) return unprocessable(c, "Enter a valid month");
-      return c.json({ items: await repo.list(c.var.user.id, { month }), nextCursor: null });
+      if (category !== undefined && (!isUuid(category) || !(await categoriesRepo.get(userId, category)))) {
+        return unprocessable(c, "Unknown category");
+      }
+      if (account !== undefined && (!isUuid(account) || !(await accountsRepo.get(userId, account)))) {
+        return unprocessable(c, "Unknown account");
+      }
+      try {
+        return c.json(await repo.list(userId, { month, categoryId: category, accountId: account, q, cursor }));
+      } catch (e) {
+        if (e instanceof InvalidCursorError) return unprocessable(c, "Invalid cursor");
+        throw e;
+      }
     })
     .post("/transactions", async (c) => {
       const userId = c.var.user.id;
