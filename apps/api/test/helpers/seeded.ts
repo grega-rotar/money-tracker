@@ -1,5 +1,6 @@
 import { SEED_PASSWORD } from "@money/core/fixtures/dev-seed.ts";
 import { seedDatabase, type Seeded } from "../../src/db/seed";
+import type { BankProvider } from "../../src/bank/provider";
 import { createTestApp, signIn, type TestApp } from "./app";
 import { startTestDb, type TestDb } from "./db";
 
@@ -14,10 +15,10 @@ export interface SeededEnv {
 }
 
 /** Fresh database with the PRD §12 dev seed, and an app instance on top. */
-export async function startSeeded(): Promise<SeededEnv> {
+export async function startSeeded(opts: { bank?: BankProvider } = {}): Promise<SeededEnv> {
   const t = await startTestDb();
   const seeded = await seedDatabase(t.db);
-  const { app, outbox } = createTestApp(t.db);
+  const { app, outbox } = createTestApp(t.db, { bank: opts.bank });
   const cookies = new Map<string, string>();
   return {
     t,

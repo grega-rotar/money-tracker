@@ -33,6 +33,16 @@ export const env = {
       from: process.env.MAIL_FROM || "Money Tracker <no-reply@rovia.net>",
     };
   },
+  get bankTokenKey() {
+    return required("BANK_TOKEN_KEY");
+  },
+  /** "mock" uses the stand-in provider (local development); anything else is Enable Banking. */
+  get bankProvider() {
+    return process.env.BANK_PROVIDER ?? "enable_banking";
+  },
+  get enableBanking() {
+    return { appId: required("ENABLE_BANKING_APP_ID"), privateKeyPem: required("ENABLE_BANKING_PRIVATE_KEY").replace(/\\n/g, "\n") };
+  },
   /** Development only: extra origins such as http://localhost:8081. */
   get extraTrustedOrigins() {
     return list("DEV_TRUSTED_ORIGINS");

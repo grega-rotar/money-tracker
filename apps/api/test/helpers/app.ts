@@ -4,6 +4,8 @@ import { createAuth } from "../../src/auth";
 import { users } from "../../src/db/schema";
 import type { Db } from "../../src/db/client";
 import { createOutbox, type Mailer } from "../../src/mail";
+import type { BankProvider } from "../../src/bank/provider";
+import { MockEnableBanking } from "../mocks/enable-banking";
 
 export const TEST_ORIGIN = "https://rovia.net";
 export const TEST_SECRET = "test-secret-test-secret-test-secret-0123456789";
@@ -16,10 +18,13 @@ export function freshIp(): string {
 }
 
 export const TEST_MAIL_FROM = "Money Tracker <no-reply@rovia.net>";
+/** 32 bytes, base64. Test-only. */
+export const TEST_BANK_TOKEN_KEY = Buffer.alloc(32, 7).toString("base64");
 
 export interface TestAppOptions {
   mailer?: Mailer;
   logError?: (message: string, meta: Record<string, unknown>) => void;
+  bank?: BankProvider;
 }
 
 export function createTestApp(db: Db, opts: TestAppOptions = {}) {
@@ -31,8 +36,9 @@ export function createTestApp(db: Db, opts: TestAppOptions = {}) {
     mailer: opts.mailer ?? outbox,
     logError: opts.logError ?? (() => undefined),
   });
-  const app = createApp({ db, auth });
-  return { app, auth, outbox };
+  const bank = opts.bank ?? new MockEnableBanking();
+  const app = createApp({ db, auth, bank, bankTokenKey: TEST_BANK_TOKEN_KEY, publicUrl: TEST_ORIGIN });
+  return { app, auth, outbox, bank };
 }
 
 export type TestApp = ReturnType<typeof createTestApp>["app"];
