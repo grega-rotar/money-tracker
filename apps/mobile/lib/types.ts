@@ -52,3 +52,15 @@ export interface Summary {
   trend: { month: string; income: number; spent: number }[];
   hasTransactions: boolean;
 }
+
+export interface BudgetLine {
+  categoryId: string;
+  name: string;
+  color: string;
+  fromMonth: string;
+  budget: number;
+  spent: number;
+  remaining: number;
+  percent: number;
+  status: "ok" | "warning" | "over";
+}
