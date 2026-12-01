@@ -10,3 +10,9 @@ jest.mock("expo-secure-store", () => {
     deleteItemAsync: async (k: string) => void store.delete(k),
   };
 });
+
+// No app manifest under Jest: resolve deep links with the app's scheme from app.json.
+jest.mock("expo-linking", () => ({
+  ...jest.requireActual("expo-linking"),
+  createURL: (path: string) => `moneytracker://${path.replace(/^\//, "")}`,
+}));

@@ -7,7 +7,7 @@ export type FetchCall = { method: string; path: string; body: unknown };
  */
 export function mockFetch(routes: Record<string, MockResponse | ((body: unknown) => MockResponse)>) {
   const calls: FetchCall[] = [];
-  global.fetch = jest.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+  const fn = jest.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
     const url = new URL(typeof input === "string" ? input : input instanceof URL ? input.href : input.url, "http://localhost");
     const method = (init?.method ?? (input instanceof Request ? input.method : "GET")).toUpperCase();
     let body: unknown = undefined;
@@ -26,6 +26,8 @@ export function mockFetch(routes: Record<string, MockResponse | ((body: unknown)
       status: r.status,
       headers: { "content-type": "application/json" },
     });
-  }) as unknown as typeof fetch;
+  });
+  // Expo installs fetch as a lazy getter, so plain assignment is ignored.
+  Object.defineProperty(globalThis, "fetch", { value: fn, writable: true, configurable: true });
   return calls;
 }

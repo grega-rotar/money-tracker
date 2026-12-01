@@ -1,13 +1,12 @@
-import { Text, View } from "react-native";
-import { useColors } from "../../lib/theme";
+import { formatMonth, monthOf } from "@money/core";
+import { Body, Heading, Screen } from "../../components/ui";
 
 export default function HomeScreen() {
-  const c = useColors();
+  const month = monthOf();
   return (
-    <View style={{ flex: 1, padding: 24, backgroundColor: c.background }}>
-      <Text accessibilityRole="header" style={{ color: c.text, fontSize: 24, fontWeight: "700" }}>
-        Home
-      </Text>
-    </View>
+    <Screen>
+      <Heading>{formatMonth(month)}</Heading>
+      <Body muted>No transactions yet</Body>
+    </Screen>
   );
 }

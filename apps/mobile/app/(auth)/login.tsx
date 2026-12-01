@@ -1,18 +1,56 @@
-import { StyleSheet, Text, View } from "react-native";
-import { useColors } from "../../lib/theme";
+import { router } from "expo-router";
+import { useState } from "react";
+import { Button, ErrorText, Heading, LinkText, Screen, TextField } from "../../components/ui";
+import { authClient } from "../../lib/auth-client";
+import { authErrorMessage } from "../../lib/auth-errors";
+import { isValidEmail } from "../../lib/validation";
 
 export default function LoginScreen() {
-  const c = useColors();
+  const [email, setEmail] = useState("");
+  const [password, setPassword] = useState("");
+  const [emailError, setEmailError] = useState<string | null>(null);
+  const [formError, setFormError] = useState<string | null>(null);
+  const [loading, setLoading] = useState(false);
+
+  async function submit() {
+    setFormError(null);
+    const trimmed = email.trim();
+    if (!isValidEmail(trimmed)) {
+      setEmailError("Enter a valid email address");
+      return;
+    }
+    setEmailError(null);
+    setLoading(true);
+    const { error } = await authClient.signIn.email({ email: trimmed, password });
+    setLoading(false);
+    if (error) setFormError(authErrorMessage(error));
+    // On success the session store updates and the root layout switches to the tabs.
+  }
+
   return (
-    <View style={[styles.screen, { backgroundColor: c.background }]}>
-      <Text accessibilityRole="header" style={[styles.title, { color: c.text }]}>
-        Log in to Money Tracker
-      </Text>
-    </View>
+    <Screen>
+      <Heading>Log in to Money Tracker</Heading>
+      <TextField
+        label="Email"
+        value={email}
+        onChangeText={setEmail}
+        autoCapitalize="none"
+        autoComplete="email"
+        keyboardType="email-address"
+        inputMode="email"
+        error={emailError}
+      />
+      <TextField
+        label="Password"
+        value={password}
+        onChangeText={setPassword}
+        secureTextEntry
+        autoComplete="current-password"
+        onSubmitEditing={submit}
+      />
+      {formError ? <ErrorText>{formError}</ErrorText> : null}
+      <Button title="Log in" onPress={submit} loading={loading} />
+      <LinkText onPress={() => router.replace("/signup")}>New here? Sign up</LinkText>
+    </Screen>
   );
 }
-
-const styles = StyleSheet.create({
-  screen: { flex: 1, padding: 24, justifyContent: "center" },
-  title: { fontSize: 26, fontWeight: "700", marginBottom: 24 },
-});

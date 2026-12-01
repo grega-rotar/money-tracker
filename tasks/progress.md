@@ -4,7 +4,7 @@ Full-build run on branch `v1-build`. One line per story in build order. A new se
 
 | Story | Title | Status | Commit | NOT RUN / FAIL |
 |---|---|---|---|---|
-| US-001 | Monorepo scaffold and quality gates | NOT STARTED | | |
+| US-001 | Monorepo scaffold and quality gates | DONE | 52021a4 | Compose check ran with `BIND_ADDR=127.0.0.1` because Tailscale holds `0.0.0.0:443` on this machine |
 | US-002 | Sign up, log in, log out (Better Auth) | NOT STARTED | | |
 | US-018 | Email verification and password reset | NOT STARTED | | |
 | US-003 | Per-user data isolation | NOT STARTED | | |

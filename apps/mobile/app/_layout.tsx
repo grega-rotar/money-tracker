@@ -6,7 +6,11 @@ import { authClient } from "../lib/auth-client";
 
 function RootNavigator() {
   const { data: session, isPending } = authClient.useSession();
-  if (isPending) return null;
+  // Blank only until the first session check. Later refetches (after sign-up, sign-in,
+  // focus) must not unmount the navigator, or screens lose their state.
+  const [loaded, setLoaded] = useState(false);
+  if (!isPending && !loaded) setLoaded(true);
+  if (!loaded && isPending) return null;
   const signedIn = Boolean(session);
 
   return (

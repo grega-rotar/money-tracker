@@ -1,5 +1,5 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { createApp } from "../src/app";
+import { createTestApp } from "./helpers/app";
 import { startTestDb, type TestDb } from "./helpers/db";
 
 describe("GET /health", () => {
@@ -12,14 +12,14 @@ describe("GET /health", () => {
   });
 
   it("returns 200 and db up while the database is running", async () => {
-    const app = createApp({ db: t.db });
+    const { app } = createTestApp(t.db);
     const res = await app.request("/api/health");
     expect(res.status).toBe(200);
     expect(await res.json()).toEqual({ ok: true, db: "up" });
   });
 
   it("returns 503 and db down once the database is stopped", async () => {
-    const app = createApp({ db: t.db });
+    const { app } = createTestApp(t.db);
     await t.container.stop();
     const res = await app.request("/api/health");
     expect(res.status).toBe(503);
