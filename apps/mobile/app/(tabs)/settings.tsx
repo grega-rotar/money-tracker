@@ -40,6 +40,7 @@ export default function SettingsScreen() {
       ) : null}
       <Button title="Import Revolut CSV" variant="secondary" onPress={() => router.push("/import")} />
       <Button title="Categories" variant="secondary" onPress={() => router.push("/categories")} />
+      <Button title="Recurring payments" variant="secondary" onPress={() => router.push("/recurring")} />
       <Button title="Log out" variant="secondary" onPress={logOut} />
     </Screen>
   );

@@ -17,6 +17,8 @@ import { summaryService } from "./services/summary";
 import { summaryRoutes } from "./routes/summary";
 import { budgetRoutes } from "./routes/budgets";
 import { budgetsService } from "./services/budgets";
+import { recurringRoutes } from "./routes/recurring";
+import { recurringService } from "./services/recurring";
 import type { AuthEnv } from "./types";
 
 export interface AppDeps {
@@ -44,7 +46,9 @@ export function createApp(deps: AppDeps) {
   authed.route("/", categoryRoutes(categories));
   const rules = categoriser(db);
   authed.route("/", transactionRoutes(transactions, accounts, categories, rules, fx));
-  authed.route("/", importRoutes(db, transactions, accounts, rules));
+  const recurring = recurringService(db, fx);
+  authed.route("/", importRoutes(db, transactions, accounts, rules, recurring));
+  authed.route("/", recurringRoutes(recurring));
   const summaries = summaryService(db, fx);
   authed.route("/", summaryRoutes(summaries));
   authed.route("/", budgetRoutes(budgetsService(db, summaries), categories));

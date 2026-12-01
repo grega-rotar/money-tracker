@@ -7,12 +7,19 @@ import { isUuid, notFound, unprocessable } from "../http";
 import type { AccountsRepo } from "../repos/accounts";
 import type { TransactionsRepo } from "../repos/transactions";
 import type { Categoriser } from "../services/categoriser";
+import type { RecurringService } from "../services/recurring";
 import type { AuthEnv } from "../types";
 
 const MAX_FILE = 5 * 1024 * 1024;
 const TOO_LARGE = { error: "File is larger than 5 MB" };
 
-export function importRoutes(db: Db, txRepo: TransactionsRepo, accountsRepo: AccountsRepo, categoriser: Categoriser) {
+export function importRoutes(
+  db: Db,
+  txRepo: TransactionsRepo,
+  accountsRepo: AccountsRepo,
+  categoriser: Categoriser,
+  recurring: RecurringService,
+) {
   return new Hono<AuthEnv>().post(
     "/imports/revolut-csv",
     // Stop reading early; the multipart envelope gets a little room on top of the file.
@@ -64,6 +71,7 @@ export function importRoutes(db: Db, txRepo: TransactionsRepo, accountsRepo: Acc
       const imported = await txRepo.insertDeduped(userId, rows);
       const result = { imported, duplicates: rows.length - imported, skipped: parsed.skipped };
       await db.insert(imports).values({ userId, accountId: account.id, filename: file.name || "statement.csv", ...result });
+      if (imported) await recurring.refresh(userId);
       return c.json(result);
     },
   );
