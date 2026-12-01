@@ -7,7 +7,7 @@ Full-build run on branch `v1-build`. One line per story in build order. A new se
 | US-001 | Monorepo scaffold and quality gates | DONE | 52021a4 | Compose check ran with `BIND_ADDR=127.0.0.1` because Tailscale holds `0.0.0.0:443` on this machine |
 | US-002 | Sign up, log in, log out (Better Auth) | DONE | edada00 | [android] login-persists.yaml NOT RUN: no emulator. [browser] FAIL on literal text only: Home heading shows `December 2026` (the actual current month), PRD expects `November 2026`; rest of the flow PASS (run after US-018) |
 | US-018 | Email verification and password reset | DONE | 3954697 | |
-| US-003 | Per-user data isolation | DONE | 1d8823b | List-route check for /categories, /budgets, /summary, /recurring, /bank/connections, /export.csv runs as each later story registers the route |
+| US-003 | Per-user data isolation | DONE | 1d8823b | All 8 list routes isolation-checked by the end of the build (each enabled as its story registered it) |
 | US-004 | Accounts | DONE | 8ae74e2 | PRD conflict: "Revolut EUR, Revolut USD, Cash in that order (sorted by name)" — alphabetical would put Cash first; implemented the explicit order (creation order) |
 | US-005 | Add, edit and delete a transaction by hand | DONE | b36e11b | |
 | US-006 | Transaction list with search, filters and pagination | DONE | 88a96c7 | |
@@ -21,7 +21,7 @@ Full-build run on branch `v1-build`. One line per story in build order. A new se
 | US-015 | Recurring payments and subscriptions | DONE | 5f1157e | |
 | US-010 | Connect a bank (Revolut via open banking) | DONE | a639974 | [android] bank-connect.yaml NOT RUN: no emulator. The real Enable Banking client is not exercised (no credentials; mock only in this phase) |
 | US-011 | Bank sync | DONE | 47fe611 | |
-| US-017 | Export and delete my data | NOT STARTED | | |
+| US-017 | Export and delete my data | DONE | 6cd3ce5 | |
 
 ## Environment notes
 
