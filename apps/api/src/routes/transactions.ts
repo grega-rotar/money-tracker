@@ -122,6 +122,20 @@ export function transactionRoutes(
       if (body.applyToMerchant === true && category.id) await categoriser.learn(userId, existing.description, category.id);
       return c.json(updated);
     })
+    .post("/transactions/:id/mark-transfer", async (c) => {
+      const userId = c.var.user.id;
+      const id = c.req.param("id");
+      const body = await readJson(c);
+      const a = isUuid(id) ? await repo.get(userId, id) : null;
+      const b = isUuid(body.counterpartId) ? await repo.get(userId, body.counterpartId) : null;
+      if (!a || !b) return notFound(c);
+      if (a.accountId === b.accountId) return unprocessable(c, "A transfer needs two different accounts");
+      if (Math.sign(a.amount) === Math.sign(b.amount)) {
+        return unprocessable(c, "A transfer needs one outgoing and one incoming transaction");
+      }
+      await repo.linkTransfer(userId, a.id, b.id);
+      return c.json({ items: [await repo.get(userId, a.id), await repo.get(userId, b.id)] });
+    })
     .delete("/transactions/:id", async (c) => {
       const userId = c.var.user.id;
       const id = c.req.param("id");

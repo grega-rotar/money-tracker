@@ -4,6 +4,7 @@ import { useState } from "react";
 import { InlineRetry, SkeletonRows } from "../../components/States";
 import { useToast } from "../../components/Toast";
 import { TransactionForm, type TransactionFormValues } from "../../components/TransactionForm";
+import { TransferNote } from "../../components/TransferNote";
 import { Body, Button, Heading, Screen } from "../../components/ui";
 import { api, ApiError } from "../../lib/api";
 import { TRANSACTION_DEPENDENT_KEYS, useAccounts, useCategories, useTransaction } from "../../lib/queries";
@@ -78,6 +79,7 @@ export default function EditTransactionScreen() {
   return (
     <Screen>
       <Heading>Edit transaction</Heading>
+      <TransferNote tx={t} />
       {bank ? <Body muted>From your bank: only the category and note can change.</Body> : null}
       <TransactionForm
         accounts={accounts.data}

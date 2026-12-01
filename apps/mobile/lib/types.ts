@@ -28,5 +28,6 @@ export interface Transaction {
   source: "manual" | "csv" | "bank";
   isTransfer: boolean;
   transferPairId: string | null;
+  transferAccountName: string | null;
   note: string | null;
 }

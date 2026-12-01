@@ -17,6 +17,7 @@ const base: Transaction = {
   source: "manual",
   isTransfer: false,
   transferPairId: null,
+  transferAccountName: null,
   note: null,
 };
 

@@ -16,6 +16,8 @@ export interface TransactionJson {
   source: string;
   isTransfer: boolean;
   transferPairId: string | null;
+  /** The other leg's account, for transfers. */
+  transferAccountName: string | null;
   note: string | null;
 }
 
@@ -99,6 +101,8 @@ const columns = {
   source: transactions.source,
   isTransfer: sql<boolean>`${transactions.isTransfer} = 1`,
   transferPairId: transactions.transferPairId,
+  transferAccountName: sql<string | null>`(select a2.name from transactions t2 join accounts a2 on a2.id = t2.account_id
+    where t2.id = "transactions"."transfer_pair_id")`,
   note: transactions.note,
 };
 
@@ -196,11 +200,35 @@ export function transactionsRepo(db: Db) {
     },
 
     async remove(userId: string, id: string): Promise<boolean> {
-      const deleted = await db
-        .delete(transactions)
-        .where(and(eq(transactions.userId, userId), eq(transactions.id, id)))
-        .returning({ id: transactions.id });
-      return deleted.length > 0;
+      return db.transaction(async (tx) => {
+        const deleted = await tx
+          .delete(transactions)
+          .where(and(eq(transactions.userId, userId), eq(transactions.id, id)))
+          .returning({ id: transactions.id, pair: transactions.transferPairId });
+        const pair = deleted[0]?.pair;
+        if (pair) {
+          // The other leg is no longer a transfer.
+          await tx
+            .update(transactions)
+            .set({ isTransfer: 0, transferPairId: null })
+            .where(and(eq(transactions.userId, userId), eq(transactions.id, pair)));
+        }
+        return deleted.length > 0;
+      });
+    },
+
+    /** Links two of the user's transactions as the legs of one transfer. */
+    async linkTransfer(userId: string, aId: string, bId: string): Promise<void> {
+      await db.transaction(async (tx) => {
+        await tx
+          .update(transactions)
+          .set({ isTransfer: 1, transferPairId: bId })
+          .where(and(eq(transactions.userId, userId), eq(transactions.id, aId)));
+        await tx
+          .update(transactions)
+          .set({ isTransfer: 1, transferPairId: aId })
+          .where(and(eq(transactions.userId, userId), eq(transactions.id, bId)));
+      });
     },
   };
 }
