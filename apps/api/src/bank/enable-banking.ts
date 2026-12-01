@@ -10,6 +10,15 @@ import {
 
 const API = "https://api.enablebanking.com";
 
+/** ErrorCode values meaning the PSU must reconnect. */
+const SESSION_ENDED = new Set(["EXPIRED_SESSION", "CLOSED_SESSION", "REVOKED_SESSION", "SESSION_DOES_NOT_EXIST"]);
+
+interface EbAccount {
+  uid: string;
+  currency: string;
+  name?: string | null;
+}
+
 interface EbTransaction {
   entry_reference?: string | null;
   transaction_id?: string | null;
@@ -62,9 +71,14 @@ export class EnableBankingProvider implements BankProvider {
     });
     const text = await res.text();
     if (!res.ok) {
-      if (/EXPIRED_SESSION|SESSION_DOES_NOT_EXIST|consent.*expired/i.test(text) || res.status === 401) {
-        throw new ConsentExpiredError(text);
+      let code: string | undefined;
+      try {
+        code = (JSON.parse(text) as { error?: string }).error;
+      } catch {
+        // Not JSON; fall through to the generic error.
       }
+      // Only session-level codes mean the consent is gone; a bare 401 is an app/JWT problem.
+      if (code && SESSION_ENDED.has(code)) throw new ConsentExpiredError(text);
       throw new Error(`Enable Banking ${method} ${path} failed: ${res.status} ${text}`);
     }
     return (text ? JSON.parse(text) : {}) as T;
@@ -94,7 +108,7 @@ export class EnableBankingProvider implements BankProvider {
     const r = await this.call<{
       session_id: string;
       access: { valid_until: string };
-      accounts: { uid: string; currency: string; name?: string | null }[];
+      accounts: EbAccount[];
     }>("POST", "/sessions", { code });
     return {
       sessionId: r.session_id,
@@ -104,11 +118,14 @@ export class EnableBankingProvider implements BankProvider {
   }
 
   async listAccounts(sessionId: string): Promise<BankAccountInfo[]> {
-    const r = await this.call<{ accounts: { uid: string; currency: string; name?: string | null }[] }>(
-      "GET",
-      `/sessions/${encodeURIComponent(sessionId)}`,
+    // GET /sessions/{id} returns account uids only; currency and name come from /details.
+    const r = await this.call<{ accounts: string[] }>("GET", `/sessions/${encodeURIComponent(sessionId)}`);
+    return Promise.all(
+      r.accounts.map(async (uid) => {
+        const a = await this.call<EbAccount>("GET", `/accounts/${encodeURIComponent(uid)}/details`);
+        return { uid, currency: a.currency, name: a.name ?? null };
+      }),
     );
-    return r.accounts.map((a) => ({ uid: a.uid, currency: a.currency, name: a.name ?? null }));
   }
 
   async fetchTransactions(_sessionId: string, accountUid: string, dateFrom: string): Promise<BankTransaction[]> {
@@ -135,7 +152,9 @@ export class EnableBankingProvider implements BankProvider {
           isExchange: /exchange/i.test(code),
         });
       }
-      continuation = r.continuation_key ?? undefined;
+      const next = r.continuation_key ?? undefined;
+      if (next && next === continuation) throw new Error("Enable Banking repeated a continuation key");
+      continuation = next;
     } while (continuation);
     return out;
   }
