@@ -34,3 +34,21 @@ export interface Transaction {
   baseAmount?: number | null;
   baseCurrency?: string;
 }
+
+export interface CategoryTotal {
+  categoryId: string | null;
+  name: string;
+  color: string | null;
+  amount: number;
+}
+
+export interface Summary {
+  month: string;
+  currency: string;
+  income: number;
+  spent: number;
+  net: number;
+  byCategory: CategoryTotal[];
+  trend: { month: string; income: number; spent: number }[];
+  hasTransactions: boolean;
+}

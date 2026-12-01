@@ -13,6 +13,8 @@ import { meRoutes } from "./routes/me";
 import { transactionRoutes } from "./routes/transactions";
 import { categoriser } from "./services/categoriser";
 import { fxService } from "./services/fx";
+import { summaryService } from "./services/summary";
+import { summaryRoutes } from "./routes/summary";
 import type { AuthEnv } from "./types";
 
 export interface AppDeps {
@@ -41,6 +43,7 @@ export function createApp(deps: AppDeps) {
   const rules = categoriser(db);
   authed.route("/", transactionRoutes(transactions, accounts, categories, rules, fx));
   authed.route("/", importRoutes(db, transactions, accounts, rules));
+  authed.route("/", summaryRoutes(summaryService(db, fx)));
   app.route("/", authed);
 
   return app;
