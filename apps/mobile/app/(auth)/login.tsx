@@ -48,6 +48,7 @@ export default function LoginScreen() {
         autoComplete="current-password"
         onSubmitEditing={submit}
       />
+      <LinkText onPress={() => router.push("/forgot-password")}>Forgot password?</LinkText>
       {formError ? <ErrorText>{formError}</ErrorText> : null}
       <Button title="Log in" onPress={submit} loading={loading} />
       <LinkText onPress={() => router.replace("/signup")}>New here? Sign up</LinkText>

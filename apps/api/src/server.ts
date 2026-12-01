@@ -4,6 +4,7 @@ import { createAuth } from "./auth";
 import { createDb } from "./db/client";
 import { runMigrations } from "./db/migrate";
 import { env } from "./env";
+import { createSmtpMailer } from "./mail";
 
 const db = createDb(env.databaseUrl);
 await runMigrations(db);
@@ -13,6 +14,7 @@ const auth = createAuth({
   baseURL: env.betterAuthUrl,
   secret: env.betterAuthSecret,
   extraTrustedOrigins: env.extraTrustedOrigins,
+  mailer: createSmtpMailer(env.smtp),
 });
 
 const app = createApp({ db, auth });

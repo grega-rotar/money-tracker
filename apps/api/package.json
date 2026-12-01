@@ -24,14 +24,15 @@
     "@better-auth/core": "^1.7.29",
     "@better-auth/expo": "^1.7.29",
     "@hono/node-server": "^2.1.11",
+    "@money/core": "*",
     "better-auth": "^1.7.29",
     "drizzle-orm": "^0.45.4",
     "hono": "^4.13.23",
+    "jose": "^6.2.19",
     "node-cron": "^4.6.0",
     "nodemailer": "^10.6.2",
     "pg": "^8.23.1",
     "tsx": "^4.23.15",
-    "zod": "^4.6.7",
-    "@money/core": "*"
+    "zod": "^4.6.7"
   }
 }

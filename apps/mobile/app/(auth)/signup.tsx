@@ -12,6 +12,13 @@ export default function SignupScreen() {
   const [formError, setFormError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
   const [sentTo, setSentTo] = useState<string | null>(null);
+  const [resent, setResent] = useState<string | null>(null);
+
+  async function resend() {
+    if (!sentTo) return;
+    const { error } = await authClient.sendVerificationEmail({ email: sentTo, callbackURL: "/" });
+    setResent(error ? authErrorMessage(error) : "Email sent again.");
+  }
 
   async function submit() {
     setFormError(null);
@@ -42,6 +49,8 @@ export default function SignupScreen() {
         <Heading>Check your email</Heading>
         <Body>We sent a link to {sentTo}</Body>
         <Body muted>Open it on this device to confirm your email and log in.</Body>
+        <Button title="Resend email" variant="secondary" onPress={resend} />
+        {resent ? <Body muted>{resent}</Body> : null}
         <LinkText onPress={() => router.replace("/login")}>Back to Log in</LinkText>
       </Screen>
     );

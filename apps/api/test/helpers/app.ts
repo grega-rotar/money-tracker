@@ -3,6 +3,7 @@ import { createApp } from "../../src/app";
 import { createAuth } from "../../src/auth";
 import { users } from "../../src/db/schema";
 import type { Db } from "../../src/db/client";
+import { createOutbox, type Mailer } from "../../src/mail";
 
 export const TEST_ORIGIN = "https://rovia.net";
 export const TEST_SECRET = "test-secret-test-secret-test-secret-0123456789";
@@ -14,14 +15,24 @@ export function freshIp(): string {
   return `10.0.${Math.floor(ipCounter / 250)}.${(ipCounter % 250) + 1}`;
 }
 
-export function createTestApp(db: Db) {
+export const TEST_MAIL_FROM = "Money Tracker <no-reply@rovia.net>";
+
+export interface TestAppOptions {
+  mailer?: Mailer;
+  logError?: (message: string, meta: Record<string, unknown>) => void;
+}
+
+export function createTestApp(db: Db, opts: TestAppOptions = {}) {
+  const outbox = createOutbox(TEST_MAIL_FROM);
   const auth = createAuth({
     db,
     baseURL: TEST_ORIGIN,
     secret: TEST_SECRET,
+    mailer: opts.mailer ?? outbox,
+    logError: opts.logError ?? (() => undefined),
   });
   const app = createApp({ db, auth });
-  return { app, auth };
+  return { app, auth, outbox };
 }
 
 export type TestApp = ReturnType<typeof createTestApp>["app"];

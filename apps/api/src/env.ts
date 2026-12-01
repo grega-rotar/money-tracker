@@ -24,6 +24,15 @@ export const env = {
   get betterAuthSecret() {
     return required("BETTER_AUTH_SECRET");
   },
+  get smtp() {
+    return {
+      host: required("SMTP_HOST"),
+      port: Number(process.env.SMTP_PORT ?? 587),
+      user: process.env.SMTP_USER || undefined,
+      pass: process.env.SMTP_PASS || undefined,
+      from: process.env.MAIL_FROM || "Money Tracker <no-reply@rovia.net>",
+    };
+  },
   /** Development only: extra origins such as http://localhost:8081. */
   get extraTrustedOrigins() {
     return list("DEV_TRUSTED_ORIGINS");
