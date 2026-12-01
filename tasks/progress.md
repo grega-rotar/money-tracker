@@ -5,8 +5,8 @@ Full-build run on branch `v1-build`. One line per story in build order. A new se
 | Story | Title | Status | Commit | NOT RUN / FAIL |
 |---|---|---|---|---|
 | US-001 | Monorepo scaffold and quality gates | DONE | 52021a4 | Compose check ran with `BIND_ADDR=127.0.0.1` because Tailscale holds `0.0.0.0:443` on this machine |
-| US-002 | Sign up, log in, log out (Better Auth) | DONE | edada00 | [android] login-persists.yaml NOT RUN (no emulator). [browser] Mailpit half (link → Home, HttpOnly cookie) needs US-018 emails; run there |
-| US-018 | Email verification and password reset | NOT STARTED | | |
+| US-002 | Sign up, log in, log out (Better Auth) | DONE | edada00 | [android] login-persists.yaml NOT RUN: no emulator. [browser] FAIL on literal text only: Home heading shows `December 2026` (the actual current month), PRD expects `November 2026`; rest of the flow PASS (run after US-018) |
+| US-018 | Email verification and password reset | DONE | 3954697 | |
 | US-003 | Per-user data isolation | NOT STARTED | | |
 | US-004 | Accounts | NOT STARTED | | |
 | US-005 | Add, edit and delete a transaction by hand | NOT STARTED | | |
