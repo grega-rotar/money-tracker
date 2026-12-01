@@ -12,7 +12,7 @@ Full-build run on branch `v1-build`. One line per story in build order. A new se
 | US-005 | Add, edit and delete a transaction by hand | DONE | b36e11b | |
 | US-006 | Transaction list with search, filters and pagination | DONE | 88a96c7 | |
 | US-007 | Categories | DONE | 8aa7eaf | |
-| US-008 | Automatic categorisation (merchant rules) | NOT STARTED | | |
+| US-008 | Automatic categorisation (merchant rules) | DONE | 9bf2968 | |
 | US-016 | Transfers between own accounts | NOT STARTED | | |
 | US-014 | Multi-currency with base-currency totals | NOT STARTED | | |
 | US-009 | Revolut CSV import | NOT STARTED | | |
