@@ -28,6 +28,9 @@ export default function SettingsScreen() {
 
   async function logOut() {
     await authClient.signOut();
+    // Switch to Log in (unmounting signed-in screens) before dropping cached data, so
+    // nothing refetches without a session.
+    await authClient.getSession();
     queryClient.clear();
   }
 

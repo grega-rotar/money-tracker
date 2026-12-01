@@ -4,7 +4,7 @@ Full-build run on branch `v1-build`. One line per story in build order. A new se
 
 | Story | Title | Status | Commit | NOT RUN / FAIL |
 |---|---|---|---|---|
-| US-001 | Monorepo scaffold and quality gates | DONE | 52021a4 | Compose check ran with `BIND_ADDR=127.0.0.1` because Tailscale holds `0.0.0.0:443` on this machine |
+| US-001 | Monorepo scaffold and quality gates | DONE | 52021a4 | Compose check ran with `BIND_ADDR=127.0.0.1` (Tailscale holds `0.0.0.0:443` here). Re-run at the end of the build: PASS with a `deploy/.env`; FAIL on a truly clean machine without one, since the API now requires its FR-19 secrets at startup (Caddy answers 502) |
 | US-002 | Sign up, log in, log out (Better Auth) | DONE | edada00 | [android] login-persists.yaml NOT RUN: no emulator. [browser] FAIL on literal text only: Home heading shows `December 2026` (the actual current month), PRD expects `November 2026`; rest of the flow PASS (run after US-018) |
 | US-018 | Email verification and password reset | DONE | 3954697 | |
 | US-003 | Per-user data isolation | DONE | 1d8823b | All 8 list routes isolation-checked by the end of the build (each enabled as its story registered it) |
@@ -27,3 +27,9 @@ Full-build run on branch `v1-build`. One line per story in build order. A new se
 
 - Docker is used through `sg docker -c "<cmd>"` (the session's shell does not carry the docker group).
 - No Android emulator, adb or Maestro on this machine: every `[android]` criterion is NOT RUN.
+
+## End-of-build checks
+
+- PRD §12 happy path as Ana (web): Home `Spent €1,200.30` → Groceries 6 rows → add Coffee → 21 rows → Budgets `Eating out €20.50 over` → log out. PASS, zero console errors.
+- PRD §12 import path: new user, sign up, confirm via Mailpit, import fixture → `6 imported · 0 duplicates · 2 skipped (pending or reverted)` → Home `Spent €162.59`. PASS.
+- `docker compose up -d --build` in `deploy/` with a `deploy/.env`: health 200, web app served, deep links served.
