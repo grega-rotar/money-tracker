@@ -29,6 +29,8 @@ US-001 → 002 → 018 → 003 → 004 → 005 → 006 → 007 → 008 → 016 �
 - Done means every acceptance criterion is proven. Show test output, and drive `[browser]` criteria with dev-browser against the web build. `npm run test`, `npm run types` and `npm run lint` must all pass.
 - Report each criterion as PASS or FAIL with evidence, never "looks good".
 - Work on a branch named after the story (for example `us-001-scaffold`), commit, push and open a pull request. Never merge it.
+- Exception, full-build run: when asked to build all stories in one run, use the single branch `v1-build` instead, with one commit per story (message `US-00X: <title>`), pushed after each story, and one draft pull request `v1-build → main`. Never merge it.
+- Track progress in `tasks/progress.md`: one line per story with status (DONE, BLOCKED, NOT STARTED), the commit hash, and any criterion reported NOT RUN or FAIL with the reason. A new session resumes from the first story that isn't DONE.
 - `[android]` (Maestro) criteria need an Android emulator. If none is available, report them as NOT RUN with the reason; don't fake them.
 
 ## Commands (created in US-001)
