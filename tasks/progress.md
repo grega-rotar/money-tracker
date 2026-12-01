@@ -9,7 +9,7 @@ Full-build run on branch `v1-build`. One line per story in build order. A new se
 | US-018 | Email verification and password reset | DONE | 3954697 | |
 | US-003 | Per-user data isolation | DONE | 1d8823b | List-route check for /categories, /budgets, /summary, /recurring, /bank/connections, /export.csv runs as each later story registers the route |
 | US-004 | Accounts | DONE | 8ae74e2 | PRD conflict: "Revolut EUR, Revolut USD, Cash in that order (sorted by name)" — alphabetical would put Cash first; implemented the explicit order (creation order) |
-| US-005 | Add, edit and delete a transaction by hand | NOT STARTED | | |
+| US-005 | Add, edit and delete a transaction by hand | DONE | b36e11b | |
 | US-006 | Transaction list with search, filters and pagination | NOT STARTED | | |
 | US-007 | Categories | NOT STARTED | | |
 | US-008 | Automatic categorisation (merchant rules) | NOT STARTED | | |
