@@ -13,7 +13,7 @@ Full-build run on branch `v1-build`. One line per story in build order. A new se
 | US-006 | Transaction list with search, filters and pagination | DONE | 88a96c7 | |
 | US-007 | Categories | DONE | 8aa7eaf | |
 | US-008 | Automatic categorisation (merchant rules) | DONE | 9bf2968 | |
-| US-016 | Transfers between own accounts | DONE | 31621c6 | \"Neither leg in /summary or /budgets\" asserted in transfers.test.ts once US-013 and US-012 add those routes |
+| US-016 | Transfers between own accounts | DONE | 31621c6 | "Neither leg in /summary or /budgets" asserted in transfers.test.ts once US-013 and US-012 add those routes |
 | US-014 | Multi-currency with base-currency totals | NOT STARTED | | |
 | US-009 | Revolut CSV import | NOT STARTED | | |
 | US-013 | Monthly summary and charts | NOT STARTED | | |

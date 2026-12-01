@@ -59,4 +59,19 @@ describe("TransactionRow", () => {
     const dot = screen.getByTestId("uncategorised-dot");
     expect(StyleSheet.flatten(dot.props.style).backgroundColor).toBe("#8A8F98");
   });
+
+  it("shows the USD amount with the EUR equivalent underneath", async () => {
+    await render(
+      <TransactionRow
+        tx={{ ...base, description: "Amazon", amount: -12999, currency: "USD", baseAmount: -11303, baseCurrency: "EUR" }}
+      />,
+    );
+    expect(screen.getByTestId("transaction-amount")).toHaveTextContent("\u2212US$129.99");
+    expect(screen.getByTestId("transaction-base-amount")).toHaveTextContent("≈ \u2212€113.03");
+  });
+
+  it("shows no secondary line for EUR rows", async () => {
+    await render(<TransactionRow tx={{ ...base, baseAmount: null, baseCurrency: "EUR" }} />);
+    expect(screen.queryByTestId("transaction-base-amount")).toBeNull();
+  });
 });

@@ -11,6 +11,7 @@ import { healthRoutes } from "./routes/health";
 import { meRoutes } from "./routes/me";
 import { transactionRoutes } from "./routes/transactions";
 import { categoriser } from "./services/categoriser";
+import { fxService } from "./services/fx";
 import type { AuthEnv } from "./types";
 
 export interface AppDeps {
@@ -32,10 +33,11 @@ export function createApp(deps: AppDeps) {
   const accounts = accountsRepo(db);
   const transactions = transactionsRepo(db);
   const categories = categoriesRepo(db);
-  authed.route("/", meRoutes());
+  const fx = fxService(db);
+  authed.route("/", meRoutes(db));
   authed.route("/", accountRoutes(accounts));
   authed.route("/", categoryRoutes(categories));
-  authed.route("/", transactionRoutes(transactions, accounts, categories, categoriser(db)));
+  authed.route("/", transactionRoutes(transactions, accounts, categories, categoriser(db), fx));
   app.route("/", authed);
 
   return app;

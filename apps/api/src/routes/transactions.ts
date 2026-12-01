@@ -5,6 +5,8 @@ import type { AccountsRepo } from "../repos/accounts";
 import type { CategoriesRepo } from "../repos/categories";
 import { InvalidCursorError, type TransactionPatch, type TransactionsRepo } from "../repos/transactions";
 import type { Categoriser } from "../services/categoriser";
+import type { FxService } from "../services/fx";
+import type { TransactionJson } from "../repos/transactions";
 import type { AuthEnv } from "../types";
 
 const MAX_DESCRIPTION = 200;
@@ -39,7 +41,21 @@ export function transactionRoutes(
   accountsRepo: AccountsRepo,
   categoriesRepo: CategoriesRepo,
   categoriser: Categoriser,
+  fx: FxService,
 ) {
+  /** Adds the amount in the user's base currency (null when it is already the base). */
+  async function withBase<T extends TransactionJson>(base: string, items: T[]) {
+    if (!items.length) return [];
+    const maxDate = items.reduce((m, t) => (t.date > m ? t.date : m), items[0]!.date);
+    const toBase = await fx.converter(base, [...new Set(items.map((t) => t.currency))], maxDate);
+    return items.map((t) => ({
+      ...t,
+      baseAmount: t.currency === base ? null : toBase(t.amount, t.currency, t.date),
+      baseCurrency: base,
+    }));
+  }
+  const one = async (base: string, t: TransactionJson | null) => (t ? (await withBase(base, [t]))[0]! : null);
+
   /** Resolves `categoryId` from a body: undefined = not given, null = clear, string = the user's category. */
   async function resolveCategory(userId: string, body: Body): Promise<{ ok: true; id?: string | null } | { ok: false }> {
     if (!("categoryId" in body)) return { ok: true };
@@ -60,7 +76,8 @@ export function transactionRoutes(
         return unprocessable(c, "Unknown account");
       }
       try {
-        return c.json(await repo.list(userId, { month, categoryId: category, accountId: account, q, cursor }));
+        const page = await repo.list(userId, { month, categoryId: category, accountId: account, q, cursor });
+        return c.json({ items: await withBase(c.var.user.baseCurrency, page.items), nextCursor: page.nextCursor });
       } catch (e) {
         if (e instanceof InvalidCursorError) return unprocessable(c, "Invalid cursor");
         throw e;
@@ -87,12 +104,12 @@ export function transactionRoutes(
         source: "manual",
         note: (body.note as string | null | undefined) ?? null,
       });
-      return c.json(created, 201);
+      return c.json(await one(c.var.user.baseCurrency, created), 201);
     })
     .get("/transactions/:id", async (c) => {
       const id = c.req.param("id");
       const t = isUuid(id) ? await repo.get(c.var.user.id, id) : null;
-      return t ? c.json(t) : notFound(c);
+      return t ? c.json(await one(c.var.user.baseCurrency, t)) : notFound(c);
     })
     .patch("/transactions/:id", async (c) => {
       const userId = c.var.user.id;
@@ -120,7 +137,7 @@ export function transactionRoutes(
       const updated = await repo.update(userId, id, patch);
       // "Always categorise <merchant> as <category>" (PRD US-008).
       if (body.applyToMerchant === true && category.id) await categoriser.learn(userId, existing.description, category.id);
-      return c.json(updated);
+      return c.json(await one(c.var.user.baseCurrency, updated));
     })
     .post("/transactions/:id/mark-transfer", async (c) => {
       const userId = c.var.user.id;
@@ -134,7 +151,8 @@ export function transactionRoutes(
         return unprocessable(c, "A transfer needs one outgoing and one incoming transaction");
       }
       await repo.linkTransfer(userId, a.id, b.id);
-      return c.json({ items: [await repo.get(userId, a.id), await repo.get(userId, b.id)] });
+      const legs = [await repo.get(userId, a.id), await repo.get(userId, b.id)].filter((t): t is TransactionJson => t !== null);
+      return c.json({ items: await withBase(c.var.user.baseCurrency, legs) });
     })
     .delete("/transactions/:id", async (c) => {
       const userId = c.var.user.id;

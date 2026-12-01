@@ -30,4 +30,7 @@ export interface Transaction {
   transferPairId: string | null;
   transferAccountName: string | null;
   note: string | null;
+  /** Amount in the user's base currency; null when the transaction is already in it. */
+  baseAmount?: number | null;
+  baseCurrency?: string;
 }

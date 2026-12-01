@@ -1,4 +1,4 @@
-import { DEV_SEED, SEED_PASSWORD, type SeedUser } from "@money/core/fixtures/dev-seed.ts";
+import { DEV_SEED, SEED_PASSWORD, TEST_FX_RATES, type SeedUser } from "@money/core/fixtures/dev-seed.ts";
 import { hashPassword } from "better-auth/crypto";
 import { sql } from "drizzle-orm";
 import { randomUUID } from "node:crypto";
@@ -29,6 +29,13 @@ export async function resetDatabase(db: Db): Promise<void> {
 export async function seedDatabase(db: Db): Promise<Seeded> {
   const passwordHash = await hashPassword(SEED_PASSWORD);
   const out = {} as Seeded;
+
+  // Fixed reference rates (1 EUR = 1.15 USD) from before any seeded transaction, so every
+  // date falls back to them. No real FX source is contacted in development or tests.
+  await db
+    .insert(s.fxRates)
+    .values(Object.entries(TEST_FX_RATES).map(([currency, ratePerEur]) => ({ date: "2026-01-01", currency, ratePerEur })))
+    .onConflictDoNothing();
 
   for (const u of DEV_SEED) {
     const userId = randomUUID();
