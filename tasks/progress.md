@@ -13,11 +13,11 @@ Full-build run on branch `v1-build`. One line per story in build order. A new se
 | US-006 | Transaction list with search, filters and pagination | DONE | 88a96c7 | |
 | US-007 | Categories | DONE | 8aa7eaf | |
 | US-008 | Automatic categorisation (merchant rules) | DONE | 9bf2968 | |
-| US-016 | Transfers between own accounts | DONE | 31621c6 | /summary exclusion asserted in summary.test.ts (US-013); /budgets exclusion asserted once US-012 adds it |
+| US-016 | Transfers between own accounts | DONE | 31621c6 | /summary and /budgets exclusion asserted in summary.test.ts and budgets.test.ts |
 | US-014 | Multi-currency with base-currency totals | DONE | 3173ffd | "PATCH /me USD → /summary in USD" asserted in summary.test.ts (US-013) |
 | US-009 | Revolut CSV import | DONE | 70f4bdf | |
 | US-013 | Monthly summary and charts | DONE | bb72853 | |
-| US-012 | Monthly budgets | NOT STARTED | | |
+| US-012 | Monthly budgets | DONE | fc44730 | |
 | US-015 | Recurring payments and subscriptions | NOT STARTED | | |
 | US-010 | Connect a bank (Revolut via open banking) | NOT STARTED | | |
 | US-011 | Bank sync | NOT STARTED | | |
