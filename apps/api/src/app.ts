@@ -2,8 +2,12 @@ import { Hono } from "hono";
 import type { Auth } from "./auth";
 import type { Db } from "./db/client";
 import { requireSession } from "./middleware/session";
+import { accountsRepo } from "./repos/accounts";
+import { transactionsRepo } from "./repos/transactions";
+import { accountRoutes } from "./routes/accounts";
 import { healthRoutes } from "./routes/health";
 import { meRoutes } from "./routes/me";
+import { transactionRoutes } from "./routes/transactions";
 import type { AuthEnv } from "./types";
 
 export interface AppDeps {
@@ -22,7 +26,11 @@ export function createApp(deps: AppDeps) {
   // Everything below requires a Better Auth session.
   const authed = new Hono<AuthEnv>();
   authed.use("*", requireSession(auth));
+  const accounts = accountsRepo(db);
+  const transactions = transactionsRepo(db);
   authed.route("/", meRoutes());
+  authed.route("/", accountRoutes(accounts));
+  authed.route("/", transactionRoutes(transactions, accounts));
   app.route("/", authed);
 
   return app;
