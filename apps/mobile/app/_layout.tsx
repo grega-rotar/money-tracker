@@ -2,6 +2,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { Stack } from "expo-router";
 import { StatusBar } from "expo-status-bar";
 import { useState } from "react";
+import { ToastProvider } from "../components/Toast";
 import { authClient } from "../lib/auth-client";
 
 function RootNavigator() {
@@ -17,6 +18,7 @@ function RootNavigator() {
     <Stack screenOptions={{ headerShown: false }}>
       <Stack.Protected guard={signedIn}>
         <Stack.Screen name="(tabs)" />
+        <Stack.Screen name="add-account" options={{ presentation: "modal" }} />
       </Stack.Protected>
       <Stack.Protected guard={!signedIn}>
         <Stack.Screen name="(auth)" />
@@ -31,8 +33,10 @@ export default function RootLayout() {
   );
   return (
     <QueryClientProvider client={queryClient}>
-      <StatusBar style="auto" />
-      <RootNavigator />
+      <ToastProvider>
+        <StatusBar style="auto" />
+        <RootNavigator />
+      </ToastProvider>
     </QueryClientProvider>
   );
 }

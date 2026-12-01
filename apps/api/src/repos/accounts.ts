@@ -11,8 +11,10 @@ export interface AccountJson {
   bankConnectionId: string | null;
 }
 
-const balance = sql<number>`(${accounts.openingBalanceMinor} + coalesce(
-  (select sum(${transactions.amountMinor}) from ${transactions} where ${transactions.accountId} = ${accounts.id}), 0))::int`;
+// Columns are written out with their table: inside the subquery a bare "id" would
+// resolve to transactions.id.
+const balance = sql<number>`("accounts"."opening_balance_minor" + coalesce(
+  (select sum(t.amount_minor) from transactions t where t.account_id = "accounts"."id"), 0))::int`;
 
 const columns = {
   id: accounts.id,
