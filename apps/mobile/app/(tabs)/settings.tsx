@@ -38,6 +38,7 @@ export default function SettingsScreen() {
           onChange={(cur) => setBase.mutate(cur)}
         />
       ) : null}
+      <Button title="Import Revolut CSV" variant="secondary" onPress={() => router.push("/import")} />
       <Button title="Categories" variant="secondary" onPress={() => router.push("/categories")} />
       <Button title="Log out" variant="secondary" onPress={logOut} />
     </Screen>

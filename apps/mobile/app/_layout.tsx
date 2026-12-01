@@ -22,6 +22,7 @@ function RootNavigator() {
         <Stack.Screen name="transaction/new" options={{ presentation: "modal" }} />
         <Stack.Screen name="transaction/[id]" options={{ presentation: "modal" }} />
         <Stack.Screen name="categories" options={{ headerShown: true, title: "Categories" }} />
+        <Stack.Screen name="import" options={{ presentation: "modal" }} />
       </Stack.Protected>
       <Stack.Protected guard={!signedIn}>
         <Stack.Screen name="(auth)" />

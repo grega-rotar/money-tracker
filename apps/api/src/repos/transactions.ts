@@ -217,6 +217,35 @@ export function transactionsRepo(db: Db) {
       });
     },
 
+    /**
+     * Inserts imported rows, skipping any whose (account, dedupe key) already exists.
+     * Returns how many were inserted.
+     */
+    async insertDeduped(userId: string, rows: (NewTransaction & { dedupeKey: string })[]): Promise<number> {
+      if (!rows.length) return 0;
+      const inserted = await db
+        .insert(transactions)
+        .values(
+          rows.map((t) => ({
+            userId,
+            accountId: t.accountId,
+            date: t.date,
+            amountMinor: t.amount,
+            currency: t.currency,
+            description: t.description,
+            categoryId: t.categoryId,
+            categorySource: t.categorySource,
+            source: t.source,
+            isTransfer: t.isTransfer ? 1 : 0,
+            dedupeKey: t.dedupeKey,
+            externalId: t.externalId ?? null,
+          })),
+        )
+        .onConflictDoNothing({ target: [transactions.accountId, transactions.dedupeKey] })
+        .returning({ id: transactions.id });
+      return inserted.length;
+    },
+
     /** Links two of the user's transactions as the legs of one transfer. */
     async linkTransfer(userId: string, aId: string, bId: string): Promise<void> {
       await db.transaction(async (tx) => {

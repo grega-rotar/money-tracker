@@ -8,6 +8,7 @@ import { transactionsRepo } from "./repos/transactions";
 import { accountRoutes } from "./routes/accounts";
 import { categoryRoutes } from "./routes/categories";
 import { healthRoutes } from "./routes/health";
+import { importRoutes } from "./routes/imports";
 import { meRoutes } from "./routes/me";
 import { transactionRoutes } from "./routes/transactions";
 import { categoriser } from "./services/categoriser";
@@ -37,7 +38,9 @@ export function createApp(deps: AppDeps) {
   authed.route("/", meRoutes(db));
   authed.route("/", accountRoutes(accounts));
   authed.route("/", categoryRoutes(categories));
-  authed.route("/", transactionRoutes(transactions, accounts, categories, categoriser(db), fx));
+  const rules = categoriser(db);
+  authed.route("/", transactionRoutes(transactions, accounts, categories, rules, fx));
+  authed.route("/", importRoutes(db, transactions, accounts, rules));
   app.route("/", authed);
 
   return app;
