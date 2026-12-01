@@ -19,7 +19,7 @@ Full-build run on branch `v1-build`. One line per story in build order. A new se
 | US-013 | Monthly summary and charts | DONE | bb72853 | |
 | US-012 | Monthly budgets | DONE | fc44730 | |
 | US-015 | Recurring payments and subscriptions | DONE | 5f1157e | |
-| US-010 | Connect a bank (Revolut via open banking) | NOT STARTED | | |
+| US-010 | Connect a bank (Revolut via open banking) | DONE | a639974 | [android] bank-connect.yaml NOT RUN: no emulator. The real Enable Banking client is not exercised (no credentials; mock only in this phase) |
 | US-011 | Bank sync | NOT STARTED | | |
 | US-017 | Export and delete my data | NOT STARTED | | |
 
