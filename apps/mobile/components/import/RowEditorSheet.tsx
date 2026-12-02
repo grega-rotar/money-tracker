@@ -73,6 +73,8 @@ function Editor({
       date,
       description: description.trim(),
       categoryId,
+      // A category the user chose is no longer an AI suggestion (client-only, not sent).
+      categorySource: categoryId !== row.categoryId ? null : row.categorySource,
       accountId,
       learn: Boolean(learn && categoryId),
       edited: row.edited || changed,

@@ -4,11 +4,14 @@ import { useState } from "react";
 import Ionicons from "@expo/vector-icons/Ionicons";
 import { router } from "expo-router";
 import { Platform, StyleSheet, Text, View } from "react-native";
-import { FadeIn, SuccessCheck } from "../components/motion";
+import { Clink } from "../components/brand/Clink";
+import { Confetti } from "../components/brand/Confetti";
+import { FadeIn } from "../components/motion";
 import { AccountPills } from "../components/Pill";
 import { InlineRetry, SkeletonRows } from "../components/States";
 import { Body, Button, Card, ErrorText, LinkText, MODAL_SAFE_TOP, Screen, SheetHeader } from "../components/ui";
 import { api, ApiError } from "../lib/api";
+import { haptics } from "../lib/motion";
 import { handOffToSmartImport } from "../lib/smart-import";
 import { TRANSACTION_DEPENDENT_KEYS, useAccounts, useAiStatus } from "../lib/queries";
 import { useColors } from "../lib/theme";
@@ -28,6 +31,8 @@ export default function ImportScreen() {
   const [accountId, setAccountId] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [result, setResult] = useState<ImportResult | null>(null);
+  // Bumped on every import that added rows, so each one gets its own burst.
+  const [burst, setBurst] = useState(0);
 
   const upload = useMutation({
     mutationFn: async (asset: DocumentPicker.DocumentPickerAsset) => {
@@ -39,6 +44,11 @@ export default function ImportScreen() {
     },
     onSuccess: async (r) => {
       setResult(r);
+      // FR-10: importing at least one row is a celebration (cheer, confetti, success haptic).
+      if (r.imported > 0) {
+        haptics.success();
+        setBurst((n) => n + 1);
+      }
       await Promise.all(TRANSACTION_DEPENDENT_KEYS.map((queryKey) => queryClient.invalidateQueries({ queryKey })));
     },
     onError: (e, asset) => {
@@ -74,6 +84,7 @@ export default function ImportScreen() {
     <Screen
       safeTop={MODAL_SAFE_TOP}
       header={<SheetHeader title="Import Revolut CSV" onClose={() => router.back()} />}
+      overlay={result && result.imported > 0 ? <Confetti key={burst} /> : null}
       footer={
         <>
           {error ? <ErrorText>{error}</ErrorText> : null}
@@ -104,7 +115,7 @@ export default function ImportScreen() {
       {result ? (
         <FadeIn>
           <Card testID="import-result" style={styles.result}>
-            <SuccessCheck size={56} />
+            <Clink mood={result.imported > 0 ? "cheer" : "idle"} size={96} />
             <Text style={[type.headline, { color: c.text, textAlign: "center" }]}>
               {`${result.imported} imported · ${result.duplicates} duplicates · ${result.skipped} skipped (pending or reverted)`}
             </Text>

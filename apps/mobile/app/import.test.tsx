@@ -1,5 +1,8 @@
-import { fireEvent, screen, waitFor } from "@testing-library/react-native";
+import { fireEvent, screen, waitFor, within } from "@testing-library/react-native";
 import * as DocumentPicker from "expo-document-picker";
+import * as Haptics from "expo-haptics";
+import { StyleSheet } from "react-native";
+import { MotionOverride } from "../lib/motion";
 import { mockFetch } from "../test/mock-fetch";
 import { renderWithClient } from "../test/render";
 import { router } from "expo-router";
@@ -12,7 +15,27 @@ jest.mock("expo-document-picker", () => ({ getDocumentAsync: jest.fn() }));
 const AI_ON = { enabled: true, consented: true, limits: { importsPerDay: 20, asksPerDay: 30, refreshesPerDay: 10 } };
 const ACCOUNTS = [{ id: "acc-eur", name: "Revolut EUR", currency: "EUR", openingBalance: 0, balance: 0, bankConnectionId: null }];
 
+const hidden = { includeHiddenElements: true } as const;
+
+async function importWith(result: { imported: number; duplicates: number; skipped: number }, motion?: boolean) {
+  mockFetch({
+    "GET /api/accounts": { status: 200, body: { items: ACCOUNTS } },
+    "POST /api/imports/revolut-csv": { status: 200, body: result },
+  });
+  (DocumentPicker.getDocumentAsync as jest.Mock).mockResolvedValue({
+    canceled: false,
+    assets: [{ uri: "file:///statement.csv", name: "revolut-2026-11.csv", mimeType: "text/csv" }],
+  });
+  const ui = <ImportScreen />;
+  await renderWithClient(motion === undefined ? ui : <MotionOverride value={motion}>{ui}</MotionOverride>);
+  await fireEvent.press(await screen.findByRole("radio", { name: "Revolut EUR" }));
+  await fireEvent.press(screen.getByRole("button", { name: "Choose CSV file" }));
+  await screen.findByTestId("import-result");
+}
+
 describe("Import screen", () => {
+  beforeEach(() => jest.clearAllMocks());
+
   it("explains in one line where the file comes from", async () => {
     mockFetch({ "GET /api/accounts": { status: 200, body: { items: ACCOUNTS } } });
     await renderWithClient(<ImportScreen />);
@@ -54,5 +77,34 @@ describe("Import screen", () => {
     await waitFor(() => expect(router.replace).toHaveBeenCalledWith("/smart-import"));
     expect(takeHandoff()).toEqual({ file: expect.objectContaining({ name: "other-bank.csv", uri: "file:///other.csv" }), accountId: "acc-eur" });
     expect(screen.queryByText("Missing column: Type")).toBeNull();
+  });
+
+  it("celebrates rows imported: Clink cheer at 96 and the success haptic", async () => {
+    await importWith({ imported: 6, duplicates: 0, skipped: 2 });
+    const result = screen.getByTestId("import-result");
+    expect(within(result).getByText("6 imported · 0 duplicates · 2 skipped (pending or reverted)")).toBeOnTheScreen();
+    const clink = within(result).getByTestId("clink-cheer", hidden);
+    expect(StyleSheet.flatten(clink.props.style)).toMatchObject({ width: 96, height: 96 });
+    expect(within(result).queryByTestId("success-check", hidden)).toBeNull();
+    expect(Haptics.notificationAsync).toHaveBeenCalledTimes(1);
+    expect(Haptics.notificationAsync).toHaveBeenCalledWith(Haptics.NotificationFeedbackType.Success);
+    // Motion off (Jest default): no confetti.
+    expect(screen.queryByTestId("confetti", hidden)).toBeNull();
+  });
+
+  it("bursts confetti with motion on", async () => {
+    await importWith({ imported: 6, duplicates: 0, skipped: 2 }, true);
+    expect(screen.getByTestId("confetti", hidden)).toBeTruthy();
+    expect(screen.getByTestId("clink-cheer", hidden)).toBeTruthy();
+  });
+
+  it("shows Clink idle at 96 and no confetti when nothing new was imported", async () => {
+    await importWith({ imported: 0, duplicates: 6, skipped: 2 }, true);
+    const result = screen.getByTestId("import-result");
+    expect(within(result).getByText("0 imported · 6 duplicates · 2 skipped (pending or reverted)")).toBeOnTheScreen();
+    expect(StyleSheet.flatten(within(result).getByTestId("clink-idle", hidden).props.style)).toMatchObject({ width: 96, height: 96 });
+    expect(screen.queryByTestId("clink-cheer", hidden)).toBeNull();
+    expect(screen.queryByTestId("confetti", hidden)).toBeNull();
+    expect(Haptics.notificationAsync).not.toHaveBeenCalledWith(Haptics.NotificationFeedbackType.Success);
   });
 });

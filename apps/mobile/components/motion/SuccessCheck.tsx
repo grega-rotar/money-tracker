@@ -20,6 +20,7 @@ export function SuccessCheck({ size = 64 }: { size?: number }) {
   const checkStyle = useAnimatedStyle(() => ({ width: `${check.value * 100}%` }));
   return (
     <Animated.View
+      testID="success-check"
       accessible={false}
       style={[
         { width: size, height: size, borderRadius: size / 2, backgroundColor: c.incomeSoft, alignItems: "center", justifyContent: "center" },

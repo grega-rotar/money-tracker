@@ -59,6 +59,7 @@ export function Screen({
   onScroll,
   safeTop = true,
   divider = false,
+  overlay,
 }: {
   children: ReactNode;
   scroll?: boolean;
@@ -76,6 +77,8 @@ export function Screen({
   safeTop?: boolean;
   /** Pushed screens: a 2 px `outline` line under the header once scrolled past 8 (PRD UI-006). */
   divider?: boolean;
+  /** Drawn over the whole screen, header and footer included (celebration confetti). */
+  overlay?: ReactNode;
 }) {
   const { colors: c, floating } = useTheme();
   const [scrolled, setScrolled] = useState(false);
@@ -128,6 +131,7 @@ export function Screen({
         </View>
       ) : null}
       {fab}
+      {overlay}
     </KeyboardAvoidingView>
   );
 }
