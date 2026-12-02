@@ -4,7 +4,7 @@ import { parseRevolutCsv, RevolutCsvError, selectImportable } from "@money/core/
 import { and, desc, eq, gte, sql } from "drizzle-orm";
 import { Hono } from "hono";
 import { bodyLimit } from "hono/body-limit";
-import { mergeExtractions, pageRanges, pdfPages, textChunks } from "../ai/chunks";
+import { mergeExtractions, pageRanges, pdfPages, pdfText, pdfTextChunks, textChunks } from "../ai/chunks";
 import type { AiOutcome, ExtractRequest } from "../ai/extractor";
 import { detectFileType, pdfPageCount, type FileType } from "../ai/file-type";
 import { AI_ERROR_COPY, AiError, errorCodeOf } from "../ai/provider";
@@ -20,6 +20,8 @@ import { aiFailure, guardAi, rateLimited, type AiRuntime } from "./ai";
 
 const DEFAULT_MAX_FILE_MB = 100;
 const MAX_PROCESSING = 2;
+/** Parts of one long file read at the same time. */
+const PARTS_IN_PARALLEL = 2;
 const NOTHING_FOUND = "We couldn't find any transactions in this file.";
 
 export interface SmartImportRouteDeps {
@@ -82,23 +84,49 @@ export function smartImportRoutes(deps: SmartImportRouteDeps) {
         base: job.base,
         today: today(),
       };
-      // Long files are read in parts, one run after another, and the rows joined.
+      // Long files are read in parts and the rows joined. A PDF with a text layer is sent
+      // as text (fast, exact); a scanned one is read by the model, page range by page range.
       let requests: ExtractRequest[] = [base];
+      const asText = (chunks: { text: string; part: number; parts: number }[], type: FileType) =>
+        chunks.map((p) => ({ ...base, type, text: p.text, part: { part: p.part, parts: p.parts } }));
       if (job.text !== undefined) {
-        requests = textChunks(job.text, job.type === "csv").map((p) => ({ ...base, text: p.text, part: { part: p.part, parts: p.parts } }));
+        requests = asText(textChunks(job.text, job.type === "csv"), job.type);
       } else if (job.type === "pdf") {
-        const latin1 = Buffer.from(job.bytes.buffer, job.bytes.byteOffset, job.bytes.byteLength).toString("latin1");
-        const pages = (await pdfPages(job.bytes)) ?? (pdfPageCount(latin1) || null);
-        if (pages && pages > 1) requests = pageRanges(pages).map((pages) => ({ ...base, pages }));
+        const text = await pdfText(job.bytes);
+        if (text) requests = asText(pdfTextChunks(text), "text");
+        else {
+          const latin1 = Buffer.from(job.bytes.buffer, job.bytes.byteOffset, job.bytes.byteLength).toString("latin1");
+          const pages = (await pdfPages(job.bytes)) ?? (pdfPageCount(latin1) || null);
+          if (pages && pages > 1) requests = pageRanges(pages).map((pages) => ({ ...base, pages }));
+        }
       }
-      const outs: AiOutcome<ValidExtraction>[] = [];
-      for (const req of requests) outs.push(await rt.queue.run(() => rt.extractor.extract(req)));
+      const outs: (AiOutcome<ValidExtraction> | null)[] = new Array(requests.length).fill(null);
+      let firstError: unknown = null;
+      let next = 0;
+      const worker = async () => {
+        while (next < requests.length) {
+          const i = next++;
+          try {
+            outs[i] = await rt.queue.run(() => rt.extractor.extract(requests[i]!));
+          } catch (e) {
+            // One long file: a single run fails the job; otherwise keep the parts that worked.
+            if (requests.length === 1) throw e;
+            firstError ??= e;
+          }
+        }
+      };
+      await Promise.all(Array.from({ length: Math.min(PARTS_IN_PARALLEL, requests.length) }, worker));
+      const done = outs.filter((o): o is AiOutcome<ValidExtraction> => o !== null);
+      if (!done.length) throw firstError;
+      const failed = requests.length - done.length;
+      const merged = mergeExtractions(done.map((o) => o.value));
+      if (failed) merged.warnings = [`${failed} of ${requests.length} parts of this file couldn't be read. Some transactions may be missing.`, ...merged.warnings].slice(0, 5);
       const out = {
-        value: mergeExtractions(outs.map((o) => o.value)),
+        value: merged,
         meta: {
           durationMs: Date.now() - started,
-          account: outs[0]?.meta.account,
-          ...(outs.some((o) => o.meta.costUsd !== undefined) ? { costUsd: outs.reduce((n, o) => n + (o.meta.costUsd ?? 0), 0) } : {}),
+          account: done[0]?.meta.account,
+          ...(done.some((o) => o.meta.costUsd !== undefined) ? { costUsd: done.reduce((n, o) => n + (o.meta.costUsd ?? 0), 0) } : {}),
         },
       };
       await usage.finish(job.runId, "ok", out.meta);

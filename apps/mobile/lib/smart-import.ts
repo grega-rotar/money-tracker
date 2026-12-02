@@ -103,3 +103,17 @@ export function mainMonth(rows: SmartImportRow[]): string | null {
   for (const r of rows) if (r.include) counts.set(r.date.slice(0, 7), (counts.get(r.date.slice(0, 7)) ?? 0) + 1);
   return [...counts.entries()].sort((a, b) => b[1] - a[1] || b[0].localeCompare(a[0]))[0]?.[0] ?? null;
 }
+
+/** A file handed from another screen (the Revolut quick import) to Smart import. */
+let handoff: { file: PickedFile; accountId: string | null } | null = null;
+
+export function handOffToSmartImport(file: PickedFile, accountId: string | null) {
+  handoff = { file, accountId };
+}
+
+/** The handed-off file, once. */
+export function takeHandoff() {
+  const h = handoff;
+  handoff = null;
+  return h;
+}

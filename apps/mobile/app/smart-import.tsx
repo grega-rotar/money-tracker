@@ -35,6 +35,7 @@ import {
   toReviewRows,
   type PickedFile,
   type ReviewRow,
+  takeHandoff,
 } from "../lib/smart-import";
 import { useColors } from "../lib/theme";
 import { radius, type } from "../lib/tokens";
@@ -306,8 +307,10 @@ export default function SmartImportScreen() {
   const ai = useAiStatus();
   const accounts = useAccounts();
   const categories = useCategories();
-  const [preferred, setPreferred] = useState<string | null>(null);
-  const [file, setFile] = useState<PickedFile | null>(null);
+  // A CSV the Revolut quick import couldn't read arrives here and starts straight away.
+  const [handoff] = useState(takeHandoff);
+  const [preferred, setPreferred] = useState<string | null>(handoff?.accountId ?? null);
+  const [file, setFile] = useState<PickedFile | null>(handoff?.file ?? null);
   const [error, setError] = useState<string | null>(null);
   const [awaitingConsent, setAwaitingConsent] = useState<PickedFile | null>(null);
   const [draftId, setDraftId] = useState<string | null>(null);
@@ -347,7 +350,9 @@ export default function SmartImportScreen() {
       const form = new FormData();
       if (f.file) form.append("file", f.file, f.name);
       else form.append("file", { uri: f.uri, name: f.name, type: f.mimeType ?? "application/octet-stream" } as unknown as Blob);
-      if (preferred) form.append("accountId", preferred);
+      // A handed-off file carries its account: state set in the same tick isn't visible here yet.
+      const accountId = (f as PickedFile & { accountId?: string | null }).accountId ?? preferred;
+      if (accountId) form.append("accountId", accountId);
       return api<{ id: string; status: string }>("/imports/smart", { method: "POST", form });
     },
     onSuccess: (r) => {
@@ -410,6 +415,11 @@ export default function SmartImportScreen() {
     if (!a) return;
     start({ name: a.fileName ?? "photo.jpg", size: a.fileSize, mimeType: a.mimeType ?? "image/jpeg", uri: a.uri });
   }
+
+  useEffect(() => {
+    if (handoff) upload.mutate({ ...handoff.file, accountId: handoff.accountId } as PickedFile);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   function reset() {
     setDraftId(null);

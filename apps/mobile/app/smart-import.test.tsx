@@ -1,8 +1,9 @@
-import { fireEvent, screen, within } from "@testing-library/react-native";
+import { fireEvent, screen, waitFor, within } from "@testing-library/react-native";
 import * as DocumentPicker from "expo-document-picker";
 import { router } from "expo-router";
 import { mockFetch } from "../test/mock-fetch";
 import { renderWithClient } from "../test/render";
+import { handOffToSmartImport } from "../lib/smart-import";
 import type { SmartImportDraft, SmartImportRow } from "../lib/types";
 import SmartImportScreen from "./smart-import";
 
@@ -121,6 +122,15 @@ describe("Smart import", () => {
     await fireEvent.press(screen.getByRole("button", { name: "Allow" }));
     await screen.findByRole("button", { name: "Choose a file" });
     expect(calls.some((c) => c.method === "POST" && c.path === "/api/ai/consent")).toBe(true);
+  });
+
+  it("starts on a CSV handed over from the Revolut quick import, with its account", async () => {
+    const calls = routes();
+    handOffToSmartImport({ name: "other-bank.csv", uri: "file:///other-bank.csv", mimeType: "text/csv", size: 1200 }, "acc-eur");
+    await renderWithClient(<SmartImportScreen />);
+    await waitFor(() => expect(calls.some((c) => c.method === "POST" && c.path === "/api/imports/smart")).toBe(true));
+    const post = calls.find((c) => c.method === "POST" && c.path === "/api/imports/smart")!;
+    expect((post.body as FormData).get("accountId")).toBe("acc-eur");
   });
 
   it("refuses a file over 100 MB without uploading it", async () => {

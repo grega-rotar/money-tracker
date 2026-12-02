@@ -1,3 +1,4 @@
+import { spawn } from "node:child_process";
 import type { ExtractedDocument, ValidExtraction } from "@money/core";
 import { PDFDocument } from "pdf-lib";
 
@@ -45,6 +46,61 @@ export function textChunks(text: string, csv: boolean): TextChunk[] {
     count++;
   }
   if (count > 0 && current.trim()) out.push(current);
+  return out.map((t, i) => ({ text: t, part: i + 1, parts: out.length }));
+}
+
+/** Below this many non-space characters a PDF counts as scanned (pictures, no text layer). */
+const MIN_PDF_TEXT = 200;
+const PDFTOTEXT_TIMEOUT_MS = 60_000;
+
+/**
+ * The text layer of a PDF via poppler's `pdftotext -layout` (pages separated by form
+ * feeds), or null when there is none, poppler is missing or it fails.
+ */
+export function pdfText(bytes: Uint8Array, bin = "pdftotext"): Promise<string | null> {
+  return new Promise((resolve) => {
+    let out = "";
+    let done = false;
+    const finish = (v: string | null) => {
+      if (done) return;
+      done = true;
+      clearTimeout(timer);
+      resolve(v);
+    };
+    const child = spawn(bin, ["-layout", "-enc", "UTF-8", "-", "-"], { stdio: ["pipe", "pipe", "ignore"] });
+    const timer = setTimeout(() => {
+      child.kill("SIGKILL");
+      finish(null);
+    }, PDFTOTEXT_TIMEOUT_MS);
+    child.on("error", () => finish(null));
+    child.stdout.on("data", (b: Buffer) => (out += b.toString("utf8")));
+    child.stdin.on("error", () => undefined);
+    child.on("close", (code) => finish(code === 0 && out.replace(/\s/g, "").length >= MIN_PDF_TEXT ? out : null));
+    child.stdin.end(Buffer.from(bytes.buffer, bytes.byteOffset, bytes.byteLength));
+  });
+}
+
+/**
+ * Splits pdftotext output into parts on page boundaries (form feeds), so a transaction
+ * is never cut in half. A page over the limits on its own is split on lines.
+ */
+export function pdfTextChunks(text: string): TextChunk[] {
+  const bytes = (s: string) => Buffer.byteLength(s, "utf8");
+  const lineCount = (s: string) => s.split("\n").length;
+  const out: string[] = [];
+  let current = "";
+  for (const page of text.split("\f").filter((p) => p.trim())) {
+    const joined = current ? `${current}\n${page}` : page;
+    if (bytes(joined) <= TEXT_CHUNK_BYTES && lineCount(joined) <= TEXT_CHUNK_LINES) {
+      current = joined;
+      continue;
+    }
+    if (current) out.push(current);
+    current = "";
+    if (bytes(page) <= TEXT_CHUNK_BYTES && lineCount(page) <= TEXT_CHUNK_LINES) current = page;
+    else out.push(...textChunks(page, false).map((c) => c.text));
+  }
+  if (current) out.push(current);
   return out.map((t, i) => ({ text: t, part: i + 1, parts: out.length }));
 }
 

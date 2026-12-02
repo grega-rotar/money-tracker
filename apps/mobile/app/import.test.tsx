@@ -1,12 +1,15 @@
-import { fireEvent, screen } from "@testing-library/react-native";
+import { fireEvent, screen, waitFor } from "@testing-library/react-native";
 import * as DocumentPicker from "expo-document-picker";
 import { mockFetch } from "../test/mock-fetch";
 import { renderWithClient } from "../test/render";
+import { router } from "expo-router";
+import { takeHandoff } from "../lib/smart-import";
 import ImportScreen from "./import";
 
-jest.mock("expo-router", () => ({ router: { back: jest.fn(), push: jest.fn() } }));
+jest.mock("expo-router", () => ({ router: { back: jest.fn(), push: jest.fn(), replace: jest.fn() } }));
 jest.mock("expo-document-picker", () => ({ getDocumentAsync: jest.fn() }));
 
+const AI_ON = { enabled: true, consented: true, limits: { importsPerDay: 20, asksPerDay: 30, refreshesPerDay: 10 } };
 const ACCOUNTS = [{ id: "acc-eur", name: "Revolut EUR", currency: "EUR", openingBalance: 0, balance: 0, bankConnectionId: null }];
 
 describe("Import screen", () => {
@@ -32,5 +35,24 @@ describe("Import screen", () => {
     const post = calls.find((c) => c.path === "/api/imports/revolut-csv")!;
     expect(post.body).toBeInstanceOf(FormData);
     expect((post.body as FormData).get("accountId")).toBe("acc-eur");
+  });
+
+  it("hands a CSV with other columns to Smart import, with the chosen account", async () => {
+    mockFetch({
+      "GET /api/accounts": { status: 200, body: { items: ACCOUNTS } },
+      "GET /api/ai/status": { status: 200, body: AI_ON },
+      "POST /api/imports/revolut-csv": { status: 422, body: { error: "Missing column: Type" } },
+    });
+    (DocumentPicker.getDocumentAsync as jest.Mock).mockResolvedValue({
+      canceled: false,
+      assets: [{ uri: "file:///other.csv", name: "other-bank.csv", mimeType: "text/csv", size: 1200 }],
+    });
+    await renderWithClient(<ImportScreen />);
+    await screen.findByText("Try Smart import for other banks, PDFs or photos");
+    await fireEvent.press(await screen.findByRole("radio", { name: "Revolut EUR" }));
+    await fireEvent.press(screen.getByRole("button", { name: "Choose CSV file" }));
+    await waitFor(() => expect(router.replace).toHaveBeenCalledWith("/smart-import"));
+    expect(takeHandoff()).toEqual({ file: expect.objectContaining({ name: "other-bank.csv", uri: "file:///other.csv" }), accountId: "acc-eur" });
+    expect(screen.queryByText("Missing column: Type")).toBeNull();
   });
 });

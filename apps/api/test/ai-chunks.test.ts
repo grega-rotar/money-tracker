@@ -1,5 +1,8 @@
+import { mkdtempSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { mergeExtractions, pageRanges, TEXT_CHUNK_BYTES, TEXT_CHUNK_LINES, textChunks } from "../src/ai/chunks";
+import { mergeExtractions, pageRanges, pdfText, pdfTextChunks, TEXT_CHUNK_BYTES, TEXT_CHUNK_LINES, textChunks } from "../src/ai/chunks";
 
 describe("chunks", () => {
   it("keeps a short file whole", () => {
@@ -40,5 +43,36 @@ describe("chunks", () => {
     expect(m.skipped).toBe(3);
     expect(m.warnings).toEqual(["w", "v"]);
     expect(m.document).toMatchObject({ institution: "NLB", periodFrom: "2026-01-01", periodTo: "2026-02-28" });
+  });
+});
+
+describe("PDF text", () => {
+  it("splits on page boundaries and never cuts a page that fits", () => {
+    const page = (n: number) => Array.from({ length: 120 }, (_, i) => `p${n} line ${i}`).join("\n");
+    const text = [1, 2, 3, 4, 5].map(page).join("\f");
+    const chunks = pdfTextChunks(text);
+    expect(chunks.map((c) => c.text.split("\n").length)).toEqual([240, 240, 120]);
+    expect(chunks[0]!.text.startsWith("p1 line 0")).toBe(true);
+    expect(chunks[1]!.text.startsWith("p3 line 0")).toBe(true);
+    expect(chunks[2]!.parts).toBe(3);
+  });
+
+  it("splits a single huge page on lines", () => {
+    const huge = Array.from({ length: 700 }, (_, i) => `line ${i}`).join("\n");
+    const chunks = pdfTextChunks(huge);
+    expect(chunks.length).toBe(3);
+    expect(chunks.map((c) => c.text).join("")).toBe(huge);
+  });
+
+  it("returns pdftotext output, and null when the tool is missing or the text layer is empty", async () => {
+    const dir = mkdtempSync(join(tmpdir(), "pdftotext-"));
+    const fake = join(dir, "pdftotext");
+    writeFileSync(fake, `#!/bin/sh\ncat >/dev/null\nprintf '%s' "${"Statement 2026-11-01 Lidl -12.00 EUR ".repeat(10)}"\n`, { mode: 0o755 });
+    const blank = join(dir, "blank");
+    writeFileSync(blank, "#!/bin/sh\ncat >/dev/null\nprintf '   \\f  '\n", { mode: 0o755 });
+    const bytes = new TextEncoder().encode("%PDF-1.7");
+    expect(await pdfText(bytes, fake)).toContain("Lidl -12.00 EUR");
+    expect(await pdfText(bytes, blank)).toBeNull();
+    expect(await pdfText(bytes, join(dir, "missing"))).toBeNull();
   });
 });

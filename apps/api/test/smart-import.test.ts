@@ -342,6 +342,15 @@ describe("Smart import", () => {
     expect(runs[1]!.prompt).toContain(`part 2 of ${runs.length}`);
   });
 
+  it("keeps the parts that worked when one part of a long file fails", async () => {
+    const lines = Array.from({ length: 600 }, (_, i) => `2026-11-02,-1.00,EUR,Partial row ${i}`);
+    mock.failNext("timeout");
+    const d = await uploadAndWait(e.app, ana, lines.join("\n") + "\n", { name: "partial.csv" });
+    expect(d.status).toBe("ready");
+    expect(d.rows).toHaveLength(300);
+    expect(d.warnings).toContain("1 of 2 parts of this file couldn't be read. Some transactions may be missing.");
+  });
+
   it("reads a long PDF in ranges of 10 pages", async () => {
     const doc = await PDFDocument.create();
     for (let i = 0; i < 25; i++) doc.addPage();

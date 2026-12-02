@@ -9,6 +9,7 @@ import { AccountPills } from "../components/Pill";
 import { InlineRetry, SkeletonRows } from "../components/States";
 import { Body, Button, Card, ErrorText, LinkText, MODAL_SAFE_TOP, Screen, SheetHeader } from "../components/ui";
 import { api, ApiError } from "../lib/api";
+import { handOffToSmartImport } from "../lib/smart-import";
 import { TRANSACTION_DEPENDENT_KEYS, useAccounts, useAiStatus } from "../lib/queries";
 import { useColors } from "../lib/theme";
 import { radius, type } from "../lib/tokens";
@@ -40,7 +41,21 @@ export default function ImportScreen() {
       setResult(r);
       await Promise.all(TRANSACTION_DEPENDENT_KEYS.map((queryKey) => queryClient.invalidateQueries({ queryKey })));
     },
-    onError: (e) => setError(e instanceof ApiError ? e.message : "Something went wrong. Try again."),
+    onError: (e, asset) => {
+      // Not Revolut's account-statement CSV (other columns): Smart import reads any CSV.
+      if (e instanceof ApiError && e.status === 422 && e.message.startsWith("Missing column")) {
+        if (ai.available) {
+          handOffToSmartImport(
+            { name: asset.name, size: asset.size, mimeType: asset.mimeType, uri: asset.uri, file: Platform.OS === "web" ? asset.file : undefined },
+            accountId,
+          );
+          router.replace("/smart-import");
+          return;
+        }
+        return setError("This isn't a Revolut account statement CSV. Export it from Revolut app → Account → Statement → Excel/CSV.");
+      }
+      setError(e instanceof ApiError ? e.message : "Something went wrong. Try again.");
+    },
   });
 
   async function choose() {
