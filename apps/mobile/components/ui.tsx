@@ -511,6 +511,7 @@ export function Card({
   testID,
   accessibilityLabel,
   padded = true,
+  lipped = false,
 }: {
   children: ReactNode;
   onPress?: () => void;
@@ -518,6 +519,8 @@ export function Card({
   testID?: string;
   accessibilityLabel?: string;
   padded?: boolean;
+  /** A static card that still sits on a 4 dp `outline` lip (chunky look, nothing to press). */
+  lipped?: boolean;
 }) {
   const c = useColors();
   const face = [styles.card, { backgroundColor: c.surface, borderColor: c.outline }, !padded && { padding: 0 }, style];
@@ -537,6 +540,15 @@ export function Card({
       >
         {children}
       </Chunky>
+    );
+  }
+  if (lipped) {
+    return (
+      <View testID={testID ? `${testID}-lip` : undefined} style={{ backgroundColor: c.outline, borderRadius: radius.lg, paddingBottom: lip.card }}>
+        <View testID={testID} style={face}>
+          {children}
+        </View>
+      </View>
     );
   }
   return (
