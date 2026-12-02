@@ -1,5 +1,6 @@
 import { render, screen } from "@testing-library/react-native";
-import { Text } from "react-native";
+import { StyleSheet, Text } from "react-native";
+import { palette } from "../lib/theme";
 import { AuthScreen } from "./AuthScreen";
 
 describe("AuthScreen", () => {
@@ -26,5 +27,22 @@ describe("AuthScreen", () => {
     );
     expect(screen.queryByTestId("app-logo")).toBeNull();
     expect(screen.getByText("Done")).toBeOnTheScreen();
+  });
+
+  it("stacks logo, heading, muted subtitle, form and links in a centred 420 column on the background token", async () => {
+    await render(
+      <AuthScreen title={["Log in to", "Money Tracker"]} subtitle="Welcome back." links={<Text>Link</Text>}>
+        <Text>Field</Text>
+      </AuthScreen>,
+    );
+    const json = JSON.stringify(screen.toJSON());
+    const order = ['"app-logo"', '"Log in to Money Tracker"', '"Welcome back."', '"Field"', '"Link"'].map((x) => json.indexOf(x));
+    expect(order.every((i) => i >= 0)).toBe(true);
+    expect([...order].sort((a, b) => a - b)).toEqual(order);
+    expect(screen.getByRole("header", { name: "Log in to Money Tracker" })).toBeOnTheScreen();
+    expect(StyleSheet.flatten(screen.getByText("Welcome back.").props.style).color).toBe(palette.light.muted);
+    expect(StyleSheet.flatten(screen.getByTestId("auth-inner").props.style)).toMatchObject({ maxWidth: 420, width: "100%", alignSelf: "center" });
+    expect(StyleSheet.flatten(screen.getByTestId("auth-screen").props.style).backgroundColor).toBe(palette.light.background);
+    expect(screen.getByTestId("auth-form")).toContainElement(screen.getByText("Field"));
   });
 });

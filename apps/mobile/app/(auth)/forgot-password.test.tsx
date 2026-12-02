@@ -70,3 +70,18 @@ describe("Reset password", () => {
     expect(calls.some((c) => c.path === "/api/auth/sign-out")).toBe(true);
   });
 });
+
+describe("Forgot password layout (UI-014)", () => {
+  it("uses the auth layout and fires the error haptic on an invalid email", async () => {
+    const calls = mockFetch({});
+    const Haptics = jest.requireMock("expo-haptics");
+    jest.mocked(Haptics.notificationAsync).mockClear();
+    await render(<ForgotPasswordScreen />);
+    expect(screen.getByTestId("app-logo")).toBeOnTheScreen();
+    expect(screen.getByRole("header", { name: "Reset your password" })).toBeOnTheScreen();
+    await fireEvent.press(screen.getByRole("button", { name: "Send reset link" }));
+    expect(await screen.findByText("Enter a valid email address")).toBeOnTheScreen();
+    expect(Haptics.notificationAsync).toHaveBeenCalledWith("error");
+    expect(calls).toHaveLength(0);
+  });
+});

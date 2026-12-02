@@ -14,6 +14,8 @@ export const durations = {
   countMonth: 400,
   ring: 700,
   celebrate: 2200,
+  /** Auth heading masked line-rise (PRD UI-014). */
+  rise: 1050,
 } as const;
 
 /** Cubic-bezier control points behind `easings` (PRD §8.5). */
@@ -23,6 +25,8 @@ export const curves = {
   inOut: [0.4, 0, 0.2, 1],
   /** The check and badge "snap". */
   overshoot: [0.34, 1.56, 0.64, 1],
+  /** Masked line-rise (Armirana `lineUp`). */
+  rise: [0.16, 1, 0.3, 1],
 } as const satisfies Record<string, readonly [number, number, number, number]>;
 
 export const easings = {
@@ -30,6 +34,7 @@ export const easings = {
   in: Easing.bezier(...curves.in),
   inOut: Easing.bezier(...curves.inOut),
   overshoot: Easing.bezier(...curves.overshoot),
+  rise: Easing.bezier(...curves.rise),
 };
 
 export const springs = {

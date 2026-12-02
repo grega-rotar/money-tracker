@@ -35,6 +35,7 @@ import { easings, springs, useMotionEnabled } from "../lib/motion";
 import { useColors, useTheme, type Colors } from "../lib/theme";
 import { lip, radius, space, type } from "../lib/tokens";
 import { Chunky } from "./Chunky";
+import { useShake } from "./motion/Shake";
 
 /** Safe-area insets, or zeros where no provider exists (unit tests). */
 export function useInsets() {
@@ -208,13 +209,7 @@ export function TextField({
   const border = error ? c.danger : focused ? c.primary : c.outlineStrong;
   const ring = error ? c.dangerSoft : focused ? c.primarySoft : null;
   // Error shake: ±6 px over 400 ms, motion only (PRD §8.6).
-  const shake = useSharedValue(0);
-  useEffect(() => {
-    if (!error || !motion) return;
-    const step = { duration: 400 / 6 };
-    shake.value = withSequence(withTiming(-6, step), withTiming(6, step), withTiming(-6, step), withTiming(6, step), withTiming(-3, step), withTiming(0, step));
-  }, [error, motion, shake]);
-  const shaking = useAnimatedStyle(() => ({ transform: [{ translateX: shake.value }] }));
+  const shaking = useShake(error);
   // Amount: every change of the text pops the number (PRD UI-010), motion only.
   const pop = useSharedValue(1);
   const lastValue = useRef(props.value);
@@ -245,7 +240,7 @@ export function TextField({
           {label}
         </Text>
       )}
-      <Animated.View style={motion ? shaking : null}>
+      <Animated.View style={shaking}>
         {ring ? (
           <View
             testID={error ? "field-error-ring" : "field-focus-ring"}

@@ -14,7 +14,7 @@ afterEach(() => {
 
 describe("motion tokens (PRD §8.5)", () => {
   it("exports the durations", () => {
-    expect(durations).toEqual({ press: 60, fast: 150, base: 220, slow: 450, count: 600, countMonth: 400, ring: 700, celebrate: 2200 });
+    expect(durations).toEqual({ press: 60, fast: 150, base: 220, slow: 450, count: 600, countMonth: 400, ring: 700, celebrate: 2200, rise: 1050 });
   });
 
   it("exports the springs", () => {
@@ -27,8 +27,8 @@ describe("motion tokens (PRD §8.5)", () => {
     });
   });
 
-  it("exports out, in, inOut and the overshoot curve", () => {
-    expect(Object.keys(easings).sort()).toEqual(["in", "inOut", "out", "overshoot"]);
+  it("exports out, in, inOut, the overshoot and the line-rise curve", () => {
+    expect(Object.keys(easings).sort()).toEqual(["in", "inOut", "out", "overshoot", "rise"]);
     for (const e of Object.values(easings)) expect(typeof e).toBe("function");
   });
 
@@ -38,6 +38,7 @@ describe("motion tokens (PRD §8.5)", () => {
       in: [0.3, 0, 1, 1],
       inOut: [0.4, 0, 0.2, 1],
       overshoot: [0.34, 1.56, 0.64, 1],
+      rise: [0.16, 1, 0.3, 1],
     });
   });
 });
