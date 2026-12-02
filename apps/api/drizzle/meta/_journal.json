@@ -29,6 +29,13 @@
       "when": 1796121103046,
       "tag": "0003_builtin_merchant_rules",
       "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "7",
+      "when": 1796202324512,
+      "tag": "0004_ai",
+      "breakpoints": true
     }
   ]
 }

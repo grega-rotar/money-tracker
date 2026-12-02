@@ -4,6 +4,7 @@ import { createDb } from "../src/db/client";
 import { bankConnections, transactions } from "../src/db/schema";
 import { registerJobs, type Scheduler } from "../src/jobs";
 import { SYNC_SCHEDULE, runSyncJob } from "../src/services/bank-sync";
+import { AI_CLEANUP_SCHEDULE } from "../src/services/ai-usage";
 import { TEST_BANK_TOKEN_KEY } from "./helpers/app";
 import { connectRevolut } from "./helpers/bank";
 import { startSeeded, type SeededEnv } from "./helpers/seeded";
@@ -45,6 +46,13 @@ describe("scheduled bank sync", () => {
     expect(perAccount).toEqual({ "rev-eur": 1, "rev-usd": 1 });
     const rows = await e.t.db.select().from(transactions).where(eq(transactions.accountId, conn.eurAccount.id));
     expect(rows).toHaveLength(10);
+  });
+
+  it("registers the AI cleanup job at 03:30 UTC (whether or not AI is enabled)", () => {
+    const scheduled: { expr: string; tz?: string }[] = [];
+    registerJobs({ schedule: (expr, _run, opts) => void scheduled.push({ expr, tz: opts?.timezone }) }, { db: e.t.db });
+    expect(AI_CLEANUP_SCHEDULE).toBe("30 3 * * *");
+    expect(scheduled).toContainEqual({ expr: "30 3 * * *", tz: "UTC" });
   });
 
   it("skips connections that are not active", async () => {

@@ -1,6 +1,8 @@
 import { router } from "expo-router";
 import { useState } from "react";
-import { Button, ErrorText, Heading, LinkText, Screen, TextField } from "../../components/ui";
+import { View } from "react-native";
+import { AuthScreen, PasswordField } from "../../components/AuthScreen";
+import { Body, Button, ErrorText, Heading, LinkText, TextField } from "../../components/ui";
 import { authClient } from "../../lib/auth-client";
 import { authErrorMessage } from "../../lib/auth-errors";
 import { isValidEmail } from "../../lib/validation";
@@ -28,8 +30,11 @@ export default function LoginScreen() {
   }
 
   return (
-    <Screen>
-      <Heading>Log in to Money Tracker</Heading>
+    <AuthScreen>
+      <View style={{ gap: 6 }}>
+        <Heading>Log in to Money Tracker</Heading>
+        <Body muted>Welcome back. Your money, at a glance.</Body>
+      </View>
       <TextField
         label="Email"
         value={email}
@@ -38,20 +43,16 @@ export default function LoginScreen() {
         autoComplete="email"
         keyboardType="email-address"
         inputMode="email"
+        placeholder="you@example.com"
         error={emailError}
       />
-      <TextField
-        label="Password"
-        value={password}
-        onChangeText={setPassword}
-        secureTextEntry
-        autoComplete="current-password"
-        onSubmitEditing={submit}
-      />
-      <LinkText onPress={() => router.push("/forgot-password")}>Forgot password?</LinkText>
+      <PasswordField label="Password" value={password} onChangeText={setPassword} autoComplete="current-password" onSubmitEditing={submit} />
+      <View style={{ alignItems: "flex-end", marginTop: -12 }}>
+        <LinkText onPress={() => router.push("/forgot-password")}>Forgot password?</LinkText>
+      </View>
       {formError ? <ErrorText>{formError}</ErrorText> : null}
       <Button title="Log in" onPress={submit} loading={loading} />
-      <LinkText onPress={() => router.replace("/signup")}>New here? Sign up</LinkText>
-    </Screen>
+      <LinkText align="center" onPress={() => router.replace("/signup")}>New here? Sign up</LinkText>
+    </AuthScreen>
   );
 }

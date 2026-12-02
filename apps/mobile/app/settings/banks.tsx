@@ -2,14 +2,19 @@ import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useLocalSearchParams } from "expo-router";
 import * as WebBrowser from "expo-web-browser";
 import { useEffect, useState } from "react";
+import Ionicons from "@expo/vector-icons/Ionicons";
 import { Platform, StyleSheet, Text, View } from "react-native";
+import { Badge } from "../../components/Badge";
+import { MerchantAvatar } from "../../components/MerchantAvatar";
+import { FadeIn } from "../../components/motion";
 import { EmptyState, InlineRetry, SkeletonRows } from "../../components/States";
 import { useToast } from "../../components/Toast";
-import { Button, ErrorText, Heading, LinkText, Screen } from "../../components/ui";
+import { Button, ErrorText, Heading, ListGroup, Screen } from "../../components/ui";
 import { api, ApiError } from "../../lib/api";
 import { useBankConnections } from "../../lib/queries";
 import type { BankConnection } from "../../lib/types";
 import { useColors } from "../../lib/theme";
+import { radius, type } from "../../lib/tokens";
 
 
 const REVOLUT = "SI:Revolut";
@@ -75,48 +80,75 @@ export default function BanksScreen() {
   });
 
   const visible = connections.data?.filter((b) => b.status !== "revoked") ?? [];
+  const tone = (b: BankConnection) => (b.status === "active" ? "income" : b.status === "pending" ? "neutral" : "danger");
 
   return (
-    <Screen>
+    <Screen
+      safeTop={false}
+      footer={
+        visible.length ? (
+          <Button title="Connect Revolut" variant="secondary" icon="add" onPress={() => connect.mutate()} loading={connect.isPending} />
+        ) : undefined
+      }
+    >
       <Heading>Banks</Heading>
-      {returnError ? <ErrorText>{returnError}</ErrorText> : null}
-      {error ? <ErrorText>{error}</ErrorText> : null}
+      {returnError ? <ErrorCard text={returnError} /> : null}
+      {error ? <ErrorCard text={error} /> : null}
       {connections.isPending ? (
         <SkeletonRows count={2} />
       ) : connections.isError ? (
         <InlineRetry what="bank connections" onRetry={() => connections.refetch()} />
       ) : visible.length === 0 ? (
-        <EmptyState message="No banks connected" action="Connect a bank" onAction={() => connect.mutate()} />
+        <EmptyState
+          icon="business-outline"
+          message="No banks connected"
+          hint="Connect your bank and new transactions arrive on their own."
+          action="Connect a bank"
+          onAction={() => connect.mutate()}
+        />
       ) : (
-        <>
-          <View style={[styles.list, { borderColor: c.border }]}>
-            {visible.map((b) => (
-              <View key={b.id} testID="bank-row" style={[styles.row, { borderColor: c.border }]}>
-                <View style={{ flex: 1, gap: 4 }}>
-                  <Text style={{ color: c.text, fontSize: 16, fontWeight: "500" }}>{b.institutionName}</Text>
-                  <Text
-                    testID="bank-badge"
-                    style={{ color: b.status === "active" ? c.income : b.status === "pending" ? c.muted : c.danger, fontSize: 14 }}
-                  >
-                    {badgeText(b)}
-                  </Text>
+        <ListGroup>
+          {visible.map((b, i) => (
+            <FadeIn key={b.id} index={i}>
+              <View testID="bank-row" style={styles.row}>
+                <MerchantAvatar name={b.institutionName} icon="business" />
+                <View style={{ flex: 1, gap: 6 }}>
+                  <Text style={[type.body, { color: c.text, fontWeight: "500" }]}>{b.institutionName}</Text>
+                  <Badge testID="bank-badge" label={badgeText(b)} tone={tone(b)} />
                 </View>
                 {b.status === "expired" || b.status === "failed" ? (
-                  <LinkText onPress={() => connect.mutate()}>{b.status === "expired" ? "Reconnect" : "Try again"}</LinkText>
+                  <Button
+                    title={b.status === "expired" ? "Reconnect" : "Try again"}
+                    variant="ghost"
+                    size="sm"
+                    fullWidth={false}
+                    onPress={() => connect.mutate()}
+                  />
                 ) : b.status === "active" ? (
-                  <LinkText onPress={() => disconnect.mutate(b.id)}>Disconnect</LinkText>
+                  <Button title="Disconnect" variant="ghost" size="sm" fullWidth={false} onPress={() => disconnect.mutate(b.id)} />
                 ) : null}
               </View>
-            ))}
-          </View>
-          <Button title="Connect Revolut" variant="secondary" onPress={() => connect.mutate()} loading={connect.isPending} />
-        </>
+            </FadeIn>
+          ))}
+        </ListGroup>
       )}
     </Screen>
   );
 }
 
+function ErrorCard({ text }: { text: string }) {
+  const c = useColors();
+  return (
+    <View style={[styles.error, { backgroundColor: c.dangerSoft }]}>
+      <Ionicons name="alert-circle" size={20} color={c.danger} />
+      <View style={{ flex: 1 }}>
+        <ErrorText>{text}</ErrorText>
+      </View>
+    </View>
+  );
+}
+
 const styles = StyleSheet.create({
-  list: { borderWidth: 1, borderRadius: 12, overflow: "hidden" },
-  row: { flexDirection: "row", alignItems: "center", gap: 12, padding: 16, borderBottomWidth: StyleSheet.hairlineWidth },
+  row: { flexDirection: "row", alignItems: "center", gap: 12, minHeight: 72, paddingLeft: 16, paddingRight: 8, paddingVertical: 12 },
+  error: { flexDirection: "row", alignItems: "center", gap: 10, padding: 14, borderRadius: radius.lg },
 });

@@ -49,6 +49,16 @@ const ROUTES: { method: string; path: string; access: "public" | "user" }[] = [
   { method: "GET", path: "/api/recurring", access: "user" },
   { method: "PATCH", path: "/api/recurring/:id", access: "user" },
   { method: "GET", path: "/api/export.csv", access: "user" },
+  { method: "GET", path: "/api/ai/status", access: "user" },
+  { method: "POST", path: "/api/ai/consent", access: "user" },
+  { method: "POST", path: "/api/imports/smart", access: "user" },
+  { method: "GET", path: "/api/imports/smart", access: "user" },
+  { method: "GET", path: "/api/imports/smart/:id", access: "user" },
+  { method: "POST", path: "/api/imports/smart/:id/commit", access: "user" },
+  { method: "DELETE", path: "/api/imports/smart/:id", access: "user" },
+  { method: "GET", path: "/api/insights", access: "user" },
+  { method: "POST", path: "/api/insights/refresh", access: "user" },
+  { method: "POST", path: "/api/insights/ask", access: "user" },
 ];
 
 /** The list routes that must return only the caller's records (PRD US-003). */
@@ -61,6 +71,7 @@ const LIST_ROUTES: { path: string; route: string; ownIds: (e: SeededEnv) => stri
   { route: "/api/recurring", path: "/api/recurring", ownIds: () => [] },
   { route: "/api/bank/connections", path: "/api/bank/connections", ownIds: () => [] },
   { route: "/api/export.csv", path: "/api/export.csv", ownIds: () => [] },
+  { route: "/api/imports/smart", path: "/api/imports/smart", ownIds: () => [] },
 ];
 
 const UUID = /[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/g;

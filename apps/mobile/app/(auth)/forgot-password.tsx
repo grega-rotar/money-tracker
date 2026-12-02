@@ -1,6 +1,8 @@
 import { router } from "expo-router";
 import { useState } from "react";
-import { Body, Button, Heading, LinkText, Screen, TextField } from "../../components/ui";
+import { AuthScreen } from "../../components/AuthScreen";
+import { SuccessCheck } from "../../components/motion";
+import { Body, Button, Heading, LinkText, TextField } from "../../components/ui";
 import { authClient } from "../../lib/auth-client";
 import { appUrl } from "../../lib/links";
 import { isValidEmail } from "../../lib/validation";
@@ -28,7 +30,7 @@ export default function ForgotPasswordScreen() {
   }
 
   return (
-    <Screen>
+    <AuthScreen top={sent ? <SuccessCheck /> : undefined}>
       <Heading>Reset your password</Heading>
       {sent ? (
         <Body>{RESET_SENT}</Body>
@@ -43,13 +45,14 @@ export default function ForgotPasswordScreen() {
             autoComplete="email"
             keyboardType="email-address"
             inputMode="email"
+            placeholder="you@example.com"
             error={emailError}
             onSubmitEditing={submit}
           />
           <Button title="Send reset link" onPress={submit} loading={loading} />
         </>
       )}
-      <LinkText onPress={() => router.replace("/login")}>Back to Log in</LinkText>
-    </Screen>
+      <LinkText align="center" onPress={() => router.replace("/login")}>Back to Log in</LinkText>
+    </AuthScreen>
   );
 }

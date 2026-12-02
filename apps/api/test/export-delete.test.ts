@@ -5,6 +5,7 @@ import { connectRevolut } from "./helpers/bank";
 import { postJson } from "./helpers/app";
 import { jsonRequest, startSeeded, type SeededEnv } from "./helpers/seeded";
 import { MockEnableBanking } from "./mocks/enable-banking";
+import { aiInsights, aiRuns, importDrafts } from "../src/db/schema";
 
 const HEADER = "date,account,description,amount,currency,category,is_transfer,source,note";
 
@@ -69,9 +70,22 @@ describe("export and account deletion", () => {
 
   it("deletes the user and every row they own, revoking bank connections first; Bor is untouched", async () => {
     await connectRevolut(e, cookie);
+    // Smart import drafts, cached insights and the AI run log go with the user too.
+    const userId = e.seeded.ana.id;
+    await e.t.db.insert(importDrafts).values({
+      userId,
+      filename: "s.pdf",
+      fileType: "pdf",
+      fileSha256: "0",
+      sizeBytes: 1,
+      expiresAt: new Date(Date.now() + 86_400_000),
+    });
+    await e.t.db.insert(aiInsights).values({ userId, month: "2026-11", status: "ready", inputHash: "0" });
+    await e.t.db.insert(aiRuns).values({ userId, task: "ask", outcome: "ok", durationMs: 1 });
     const sessionIds = [...mock.sessionIds];
     const anaBefore = await countsFor(e.seeded.ana.id);
     expect(anaBefore.bank_connections).toBe(1);
+    expect([anaBefore.import_drafts, anaBefore.ai_insights, anaBefore.ai_runs]).toEqual([1, 1, 1]);
     const borBefore = await countsFor(e.seeded.bor.id);
 
     const res = await postJson(e.app, "/api/auth/delete-user", { password: "correct-horse-9" }, { cookie, origin: "https://rovia.net" });

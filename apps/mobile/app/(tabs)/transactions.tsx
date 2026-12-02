@@ -1,17 +1,20 @@
-import { addMonths, formatDayHeader, formatMonth, isValidMonth, monthOf } from "@money/core";
-import Ionicons from "@expo/vector-icons/Ionicons";
+import { formatDayHeader, formatMoney, formatMonth, isValidMonth, monthOf } from "@money/core";
 import { useInfiniteQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { router, useLocalSearchParams } from "expo-router";
-import { useEffect, useState } from "react";
-import { Pressable, StyleSheet, Text, View } from "react-native";
-import { Chips } from "../../components/Chips";
+import { useEffect, useRef, useState } from "react";
+import { StyleSheet, Text, View, type NativeScrollEvent, type NativeSyntheticEvent } from "react-native";
+import { Fab } from "../../components/Fab";
+import { MonthSwitcher } from "../../components/MonthSwitcher";
+import { FadeIn } from "../../components/motion";
+import { AccountPills, CategoryFilterBar } from "../../components/Pill";
 import { EmptyState, InlineRetry, SkeletonRows } from "../../components/States";
 import { TransactionRow } from "../../components/TransactionRow";
-import { Button, Screen, TextField } from "../../components/ui";
+import { Button, IconButton, LinkText, ListGroup, Screen, TextField } from "../../components/ui";
 import { useToast } from "../../components/Toast";
 import { api, ApiError } from "../../lib/api";
 import { TRANSACTION_DEPENDENT_KEYS, useAccounts, useBankConnections, useCategories } from "../../lib/queries";
 import { useColors } from "../../lib/theme";
+import { type } from "../../lib/tokens";
 import type { Transaction } from "../../lib/types";
 
 function groupByDate(items: Transaction[]): { date: string; items: Transaction[] }[] {
@@ -90,57 +93,78 @@ export default function TransactionsScreen() {
     router.setParams({ q: undefined });
   };
   const filtered = Boolean(category || account);
+  const categoryById = new Map((categories.data ?? []).map((cat) => [cat.id, cat]));
+  const accountName = accounts.data?.find((a) => a.id === account)?.name;
+  const filterName = [category ? categoryById.get(category)?.name : null, account ? accountName : null].filter(Boolean).join(" · ");
+  const currencies = new Set(items.map((t) => t.currency));
+  const filterTotal =
+    !query.hasNextPage && currencies.size === 1 ? ` · ${formatMoney(Math.abs(items.reduce((s, t) => s + t.amount, 0)), items[0]!.currency)}` : "";
+  const emptyAdd = !query.isPending && !query.isError && items.length === 0 && !q && !filtered;
+
+  // M16: the FAB slides away while scrolling down and comes back on scroll up.
+  const [fabHidden, setFabHidden] = useState(false);
+  const lastY = useRef(0);
+  const onScroll = (e: NativeSyntheticEvent<NativeScrollEvent>) => {
+    const y = e.nativeEvent.contentOffset.y;
+    if (Math.abs(y - lastY.current) < 8) return;
+    setFabHidden(y > lastY.current && y > 80);
+    lastY.current = y;
+  };
+  let rowIndex = 0;
 
   return (
-    <Screen refreshing={refresh.isPending} onRefresh={active.length ? () => refresh.mutate() : undefined}>
+    <Screen
+      refreshing={refresh.isPending}
+      onRefresh={active.length ? () => refresh.mutate() : undefined}
+      onScroll={onScroll}
+      fab={emptyAdd ? null : <Fab accessibilityLabel="Add transaction" onPress={add} hidden={fabHidden} />}
+    >
       <View style={styles.header}>
-        <Pressable accessibilityRole="button" accessibilityLabel="Previous month" onPress={() => setMonth(addMonths(month, -1))} hitSlop={10}>
-          <Ionicons name="chevron-back" size={22} color={c.text} />
-        </Pressable>
-        <Text accessibilityRole="header" style={[styles.title, { color: c.text }]}>
-          {formatMonth(month)}
-        </Text>
-        <Pressable accessibilityRole="button" accessibilityLabel="Next month" onPress={() => setMonth(addMonths(month, 1))} hitSlop={10}>
-          <Ionicons name="chevron-forward" size={22} color={c.text} />
-        </Pressable>
-        <View style={{ flex: 1 }} />
+        <View style={{ flex: 1 }}>
+          <MonthSwitcher month={month} onChange={setMonth} />
+        </View>
         {active.length ? (
-          <Pressable
-            accessibilityRole="button"
-            accessibilityLabel="Refresh"
-            onPress={() => refresh.mutate()}
-            disabled={refresh.isPending}
-            style={[styles.add, { backgroundColor: c.surface }]}
-          >
-            <Ionicons name="refresh" size={22} color={c.primary} />
-          </Pressable>
+          <IconButton icon="refresh" accessibilityLabel="Refresh" onPress={() => refresh.mutate()} disabled={refresh.isPending} iconColor={c.primary} />
         ) : null}
-        <Pressable
-          accessibilityRole="button"
-          accessibilityLabel="Add transaction"
-          onPress={add}
-          style={[styles.add, { backgroundColor: c.primary }]}
-        >
-          <Ionicons name="add" size={24} color={c.onPrimary} />
-        </Pressable>
       </View>
 
-      <TextField label="Search" value={search} onChangeText={setSearch} placeholder="Search descriptions" autoCapitalize="none" />
+      <TextField
+        label="Search"
+        hideLabel
+        icon="search"
+        value={search}
+        onChangeText={setSearch}
+        placeholder="Search descriptions"
+        autoCapitalize="none"
+        returnKeyType="search"
+        right={
+          search ? <IconButton icon="close" accessibilityLabel="Clear search" onPress={clearSearch} variant="plain" size={32} /> : null
+        }
+      />
       {categories.data ? (
-        <Chips
-          label="Category"
-          options={[{ value: "all", label: "All" }, ...categories.data.map((cat) => ({ value: cat.id, label: cat.name }))]}
-          value={category ?? "all"}
+        <CategoryFilterBar
+          categories={categories.data}
+          value={category ?? null}
           onChange={(v) => router.setParams({ category: v === "all" ? undefined : v })}
         />
       ) : null}
       {accounts.data && accounts.data.length > 1 ? (
-        <Chips
-          label="Account"
-          options={[{ value: "all", label: "All" }, ...accounts.data.map((a) => ({ value: a.id, label: a.name }))]}
-          value={account ?? "all"}
+        <AccountPills
+          accounts={accounts.data}
+          all
+          scroll
+          showLabel={false}
+          value={account ?? null}
           onChange={(v) => router.setParams({ account: v === "all" ? undefined : v })}
         />
+      ) : null}
+      {filtered && items.length > 0 ? (
+        <View style={styles.summary}>
+          <Text style={[type.callout, { color: c.muted, flex: 1 }]} numberOfLines={2}>
+            {`${filterName} · ${items.length}${query.hasNextPage ? "+" : ""} transaction${items.length === 1 ? "" : "s"}${filterTotal}`}
+          </Text>
+          <LinkText onPress={() => router.setParams({ category: undefined, account: undefined })}>Clear</LinkText>
+        </View>
       ) : null}
 
       {query.isPending ? (
@@ -148,9 +172,10 @@ export default function TransactionsScreen() {
       ) : query.isError ? (
         <InlineRetry what="transactions" onRetry={() => query.refetch()} />
       ) : items.length === 0 && q ? (
-        <EmptyState message={`No transactions match "${q}"`} action="Clear search" onAction={clearSearch} />
+        <EmptyState icon="search" message={`No transactions match "${q}"`} action="Clear search" onAction={clearSearch} />
       ) : items.length === 0 && filtered ? (
         <EmptyState
+          icon="funnel-outline"
           message="No transactions match these filters"
           action="Clear filters"
           onAction={() => router.setParams({ category: undefined, account: undefined })}
@@ -159,15 +184,25 @@ export default function TransactionsScreen() {
         <EmptyState message={`No transactions in ${formatMonth(month)}`} action="Add transaction" onAction={add} />
       ) : (
         groupByDate(items).map((g) => (
-          <View key={g.date} testID="transaction-group" style={{ gap: 4 }}>
-            <Text testID="group-header" style={[styles.groupHeader, { color: c.muted }]}>
+          <View key={g.date} testID="transaction-group" style={{ gap: 8 }}>
+            <Text testID="group-header" style={[type.overline, styles.groupHeader, { color: c.muted }]}>
               {formatDayHeader(g.date)}
             </Text>
-            <View style={[styles.list, { borderColor: c.border }]}>
-              {g.items.map((t) => (
-                <TransactionRow key={t.id} tx={t} onPress={() => router.push(`/transaction/${t.id}`)} />
-              ))}
-            </View>
+            <ListGroup>
+              {g.items.map((t) => {
+                const i = rowIndex++;
+                const cat = t.categoryId ? categoryById.get(t.categoryId) : undefined;
+                return (
+                  <FadeIn key={t.id} index={i < 10 ? i : undefined}>
+                    <TransactionRow
+                      tx={t}
+                      category={cat ? { icon: cat.icon, color: cat.color } : null}
+                      onPress={() => router.push(`/transaction/${t.id}`)}
+                    />
+                  </FadeIn>
+                );
+              })}
+            </ListGroup>
           </View>
         ))
       )}
@@ -179,9 +214,7 @@ export default function TransactionsScreen() {
 }
 
 const styles = StyleSheet.create({
-  header: { flexDirection: "row", alignItems: "center", gap: 10, marginBottom: 4 },
-  title: { fontSize: 22, fontWeight: "700" },
-  add: { width: 40, height: 40, borderRadius: 20, alignItems: "center", justifyContent: "center" },
-  groupHeader: { fontSize: 13, fontWeight: "600", marginTop: 6 },
-  list: { borderWidth: 1, borderRadius: 12, overflow: "hidden" },
+  header: { flexDirection: "row", alignItems: "center", gap: 8 },
+  summary: { flexDirection: "row", alignItems: "center", gap: 8, marginTop: -4 },
+  groupHeader: { marginTop: 4, paddingHorizontal: 4 },
 });

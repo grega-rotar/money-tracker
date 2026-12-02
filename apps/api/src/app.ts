@@ -24,6 +24,11 @@ import { budgetsService } from "./services/budgets";
 import { recurringRoutes } from "./routes/recurring";
 import { recurringService } from "./services/recurring";
 import type { AuthEnv } from "./types";
+import { aiRoutes, createAiRuntime, type AiDeps } from "./routes/ai";
+import { smartImportRoutes } from "./routes/smart-import";
+import { insightRoutes } from "./routes/insights";
+import { smartImportService } from "./services/smart-import";
+import { insightPayloadService } from "./services/insights";
 
 export interface AppDeps {
   db: Db;
@@ -33,6 +38,11 @@ export interface AppDeps {
   bankTokenKey: string;
   /** Public origin (BETTER_AUTH_URL), used for the bank callback URL. */
   publicUrl: string;
+  /**
+   * AI features (Smart import, Insights). Absent = off: the AI routes still exist and
+   * answer 503 AI_UNAVAILABLE, so the route table is the same in every mode.
+   */
+  ai?: AiDeps;
 }
 
 export function createApp(deps: AppDeps) {
@@ -71,7 +81,15 @@ export function createApp(deps: AppDeps) {
   authed.route("/", exportRoutes(db));
   const summaries = summaryService(db, fx);
   authed.route("/", summaryRoutes(summaries));
-  authed.route("/", budgetRoutes(budgetsService(db, summaries), categories));
+  const budgets = budgetsService(db, summaries);
+  authed.route("/", budgetRoutes(budgets, categories));
+
+  const ai = createAiRuntime(deps.ai);
+  authed.route("/", aiRoutes(db, ai));
+  const smartImport = smartImportService({ db, accounts, categories, categoriser: rules, recurring });
+  authed.route("/", smartImportRoutes({ db, ai, service: smartImport, accounts, categories }));
+  const payloads = insightPayloadService({ summary: summaries, budgets, recurring });
+  authed.route("/", insightRoutes({ db, ai, payloads, categories }));
   app.route("/", authed);
 
   return app;

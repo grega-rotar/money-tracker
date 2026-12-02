@@ -11,6 +11,8 @@
     "expo": "~58.1.0",
     "expo-constants": "~58.0.16",
     "expo-document-picker": "~58.0.5",
+    "expo-haptics": "~58.0.8",
+    "expo-image-picker": "~58.0.10",
     "expo-linking": "~58.0.17",
     "expo-network": "~58.0.6",
     "expo-router": "~58.0.33",
@@ -20,9 +22,11 @@
     "react": "19.3.0",
     "react-dom": "19.3.0",
     "react-native": "0.88.1",
+    "react-native-reanimated": "4.7.1",
     "react-native-safe-area-context": "~5.11.1",
     "react-native-screens": "~4.30.1",
-    "react-native-web": "^0.21.4"
+    "react-native-web": "^0.21.4",
+    "react-native-worklets": "0.13.0"
   },
   "devDependencies": {
     "@testing-library/react-native": "^14.1.0",

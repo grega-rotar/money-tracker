@@ -28,6 +28,8 @@ export interface Summary {
 
 interface ConvertedRow {
   month: string;
+  date: string;
+  description: string;
   amount: number;
   categoryId: string | null;
   categoryName: string | null;
@@ -46,6 +48,7 @@ export function summaryService(db: Db, fx: FxService) {
     const rows = await db
       .select({
         date: transactions.date,
+        description: transactions.description,
         amount: transactions.amountMinor,
         currency: transactions.currency,
         categoryId: transactions.categoryId,
@@ -69,7 +72,7 @@ export function summaryService(db: Db, fx: FxService) {
       const amount = toBase(r.amount, r.currency, r.date);
       return amount === null
         ? []
-        : [{ month: r.date.slice(0, 7), amount, categoryId: r.categoryId, categoryName: r.categoryName, categoryColor: r.categoryColor }];
+        : [{ month: r.date.slice(0, 7), date: r.date, description: r.description, amount, categoryId: r.categoryId, categoryName: r.categoryName, categoryColor: r.categoryColor }];
     });
   }
 

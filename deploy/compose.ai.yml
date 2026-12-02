@@ -1,0 +1,22 @@
+# Enables the AI features (Smart import, Insights). Opt-in override:
+#   COMPOSE_FILE=compose.yml:compose.ai.yml   (in deploy/.env)
+# Without it AI_PROVIDER stays unset: the AI routes answer 503 AI_UNAVAILABLE and the app hides them.
+services:
+  api:
+    environment:
+      AI_PROVIDER: claude-pool
+      CLAUDE_POOL_BIN: /usr/local/bin/claude-pool
+      CLAUDE_POOL_DIR: /run/claude-pool/accounts
+      CLAUDE_POOL_STATE: /var/lib/claude-pool/usage.json
+      CLAUDE_POOL_LOG: /var/lib/claude-pool/events.log
+      CLAUDE_POOL_SERVER_ID: moneytracker-prod
+      AI_TMP_DIR: /tmp/money-ai
+    volumes:
+      - ${CLAUDE_POOL_SCRIPT:?set CLAUDE_POOL_SCRIPT}:/usr/local/bin/claude-pool:ro
+      - ${CLAUDE_POOL_ACCOUNTS:?set CLAUDE_POOL_ACCOUNTS}:/run/claude-pool/accounts:ro
+      - claude-pool-state:/var/lib/claude-pool
+    tmpfs:
+      - /tmp/money-ai:size=128m,mode=1777
+
+volumes:
+  claude-pool-state:

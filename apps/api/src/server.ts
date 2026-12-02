@@ -10,12 +10,33 @@ import { createSmtpMailer } from "./mail";
 import { EnableBankingProvider } from "./bank/enable-banking";
 import type { BankProvider } from "./bank/provider";
 import { bankRevoker } from "./services/bank-revoke";
+import { recoverAiJobs } from "./services/ai-usage";
+import { ClaudePoolProvider } from "./ai/claude-pool";
+import { MockAiProvider } from "./ai/mock";
+import type { AiDeps } from "./routes/ai";
+import { execFile } from "node:child_process";
 
+const aiConfig = env.ai; // throws on invalid AI_* values, like the other required vars
 const db = createDb(env.databaseUrl);
 await runMigrations(db);
+// Jobs that were running when the process stopped will never finish.
+await recoverAiJobs(db);
 
+/** True when `CLAUDE_POOL_BIN --pool-version` runs within 5 s. */
+function poolRunnable(bin: string): Promise<boolean> {
+  return new Promise((resolve) => {
+    execFile(bin, ["--pool-version"], { timeout: 5_000, env: { PATH: process.env.PATH ?? "" } }, (err) => resolve(!err));
+  });
+}
 
-
+let ai: AiDeps | undefined;
+if (aiConfig?.provider === "mock") {
+  // Development only, like BANK_PROVIDER=mock.
+  ai = { provider: new MockAiProvider({ delayMs: 1_500 }), config: aiConfig };
+} else if (aiConfig?.provider === "claude-pool") {
+  if (await poolRunnable(aiConfig.bin)) ai = { provider: new ClaudePoolProvider(aiConfig), config: aiConfig };
+  else console.error("AI disabled: claude-pool not runnable");
+}
 let bank: BankProvider;
 if (env.bankProvider === "mock") {
   // Local development: the PRD's mock provider; its "bank" approves at once.
@@ -34,7 +55,7 @@ const auth = createAuth({
   mailer: createSmtpMailer(env.smtp),
 });
 
-const app = createApp({ db, auth, bank, bankTokenKey: env.bankTokenKey, publicUrl: env.betterAuthUrl });
+const app = createApp({ db, auth, bank, bankTokenKey: env.bankTokenKey, publicUrl: env.betterAuthUrl, ai });
 if (process.env.DISABLE_JOBS !== "1") {
   registerJobs(
     { schedule: (expr, run, opts) => void cron.schedule(expr, () => void run().catch(console.error), opts) },

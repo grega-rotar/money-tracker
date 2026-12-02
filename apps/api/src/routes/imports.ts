@@ -10,8 +10,8 @@ import type { Categoriser } from "../services/categoriser";
 import type { RecurringService } from "../services/recurring";
 import type { AuthEnv } from "../types";
 
-const MAX_FILE = 5 * 1024 * 1024;
-const TOO_LARGE = { error: "File is larger than 5 MB" };
+const MAX_FILE = 100 * 1024 * 1024;
+const TOO_LARGE = { error: "File is larger than 100 MB" };
 
 export function importRoutes(
   db: Db,

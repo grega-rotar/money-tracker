@@ -31,7 +31,7 @@ export function bankSyncService(deps: SyncDeps) {
   /**
    * Fetches booked transactions for every account of one connection. A bank row that
    * matches an existing row on account, date, amount and normalised description (the
-   * CSV dedupe key) is not inserted again: a CSV row is upgraded to source "bank" and
+   * CSV dedupe key) is not inserted again: a CSV or Smart import row is upgraded to source "bank" and
    * keeps its category. Throws ConsentExpiredError after marking the connection expired.
    */
   async function syncConnection(conn: ConnectionRow): Promise<{ added: number }> {
@@ -82,7 +82,7 @@ export function bankSyncService(deps: SyncDeps) {
           .onConflictDoUpdate({
             target: [transactions.accountId, transactions.dedupeKey],
             set: { source: "bank", externalId: sql`excluded.external_id` },
-            setWhere: sql`${transactions.source} = 'csv'`,
+            setWhere: sql`${transactions.source} in ('csv', 'smart')`,
           })
           .returning({ inserted: sql<boolean>`(xmax = 0)` });
         added += inserted.filter((r) => r.inserted).length;
