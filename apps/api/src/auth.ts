@@ -148,9 +148,11 @@ export function createAuth(deps: AuthDeps) {
       resetPasswordTokenExpiresIn: 3600,
       revokeSessionsOnPasswordReset: true,
       sendResetPassword: async ({ user, url, token }) => {
-        // Link straight to the app's reset form (the validated redirectTo), not the API.
-        const redirectTo = new URL(url).searchParams.get("callbackURL") || `${deps.baseURL}/reset-password`;
-        const link = new URL(redirectTo, deps.baseURL);
+        // Link straight to the reset form (the validated redirectTo), not the API. Email clients
+        // don't open custom schemes like moneytracker://, so those fall back to the web form.
+        const fallback = `${deps.baseURL}/reset-password`;
+        const requested = new URL(new URL(url).searchParams.get("callbackURL") || fallback, deps.baseURL);
+        const link = /^https?:$/.test(requested.protocol) ? requested : new URL(fallback);
         link.searchParams.set("token", token);
         await sendEmail(
           user.email,

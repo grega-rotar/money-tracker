@@ -46,6 +46,16 @@ describe("password reset", () => {
     expect(outbox.messages[0]!.text).toContain(RESET_PREFIX);
   });
 
+  it("sends an https link even when the app asks for its own scheme", async () => {
+    const res = await postJson(app, "/api/auth/request-password-reset", {
+      email: ANA,
+      redirectTo: "moneytracker:///reset-password",
+    });
+    expect(res.status).toBe(200);
+    expect(outbox.messages.at(-1)!.text).toContain(RESET_PREFIX);
+    expect(outbox.messages.at(-1)!.text).not.toContain("moneytracker:");
+  });
+
   it("answers an unknown address with the same 200 and sends nothing", async () => {
     const known = await requestReset(ANA);
     outbox.messages.length = 0;
