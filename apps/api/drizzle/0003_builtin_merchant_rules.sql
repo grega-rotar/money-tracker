@@ -1,0 +1,23 @@
+-- Built-in merchant rules (user_id null), generated from BUILT_IN_RULES in packages/core.
+INSERT INTO merchant_rules (user_id, pattern, category_name) VALUES
+  (NULL, 'mercator', 'Groceries'),
+  (NULL, 'spar', 'Groceries'),
+  (NULL, 'lidl', 'Groceries'),
+  (NULL, 'hofer', 'Groceries'),
+  (NULL, 'tuš', 'Groceries'),
+  (NULL, 'eurospin', 'Groceries'),
+  (NULL, 'netflix', 'Subscriptions'),
+  (NULL, 'spotify', 'Subscriptions'),
+  (NULL, 'youtube premium', 'Subscriptions'),
+  (NULL, 'disney plus', 'Subscriptions'),
+  (NULL, 'apple.com/bill', 'Subscriptions'),
+  (NULL, 'omv', 'Transport'),
+  (NULL, 'petrol', 'Transport'),
+  (NULL, 'mol', 'Transport'),
+  (NULL, 'uber', 'Transport'),
+  (NULL, 'bolt', 'Transport'),
+  (NULL, 'bolt food', 'Eating out'),
+  (NULL, 'wolt', 'Eating out'),
+  (NULL, 'glovo', 'Eating out'),
+  (NULL, 'starbucks', 'Eating out'),
+  (NULL, 'mcdonald', 'Eating out');

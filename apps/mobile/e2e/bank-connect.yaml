@@ -1,0 +1,14 @@
+# US-010 [android]: Connect Revolut opens the provider page in the in-app browser;
+# completing the mock flow returns to the app on the Banks screen showing Active.
+# Run against a dev API with BANK_PROVIDER=mock: maestro test e2e/bank-connect.yaml
+appId: net.rovia.moneytracker
+---
+- launchApp
+- tapOn: "Settings"
+- tapOn: "Banks"
+- tapOn: "Connect a bank"
+- extendedWaitUntil:
+    visible: "Banks"
+    timeout: 20000
+- assertVisible:
+    text: "Active · renews by.*"

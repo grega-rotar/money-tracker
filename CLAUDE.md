@@ -2,9 +2,9 @@
 
 Personal money tracker: Android first, then iOS and web from one codebase. The full spec is `tasks/prd-money-tracker-v1.md`; read it before working on any story. `specs/features/core/money-tracker-v1.md` is the short summary.
 
-## Current phase: code only
+## Current phase: hosting allowed on the production server
 
-Build and test everything locally. Do not deploy, do not set up hosting, do not touch `rovia.net` DNS or any server. Hosting comes later.
+The user authorised hosting on 2026-12-01. Deploying to the Hetzner server `moneytracker-prod` (root@157.90.229.221) with `deploy/compose.yml` is allowed. Do not touch `rovia.net` DNS or any other server without asking. Build and test locally first; never seed test users or data on production.
 
 ## Stack (fixed, do not change without asking)
 

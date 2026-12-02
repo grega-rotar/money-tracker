@@ -1,0 +1,20 @@
+# US-002 [android]: the session survives a force-stop because the Better Auth Expo
+# plugin keeps it in expo-secure-store.
+# Run: maestro test e2e/login-persists.yaml   (seeded dev API reachable from the emulator)
+appId: net.rovia.moneytracker
+---
+- launchApp:
+    clearState: true
+- assertVisible: "Log in to Money Tracker"
+- tapOn: "Email"
+- inputText: "ana@example.test"
+- tapOn: "Password"
+- inputText: "correct-horse-9"
+- tapOn:
+    text: "Log in"
+    index: 1
+- assertVisible: "Home"
+- stopApp
+- launchApp
+- assertVisible: "Home"
+- assertNotVisible: "Log in to Money Tracker"

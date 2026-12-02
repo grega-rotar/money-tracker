@@ -1,0 +1,14 @@
+# DOMAIN=rovia.net in production (Let's Encrypt); defaults to localhost (Caddy's internal CA).
+{$DOMAIN:localhost} {
+	encode zstd gzip
+
+	handle /api/* {
+		reverse_proxy api:3000
+	}
+
+	handle {
+		root * /srv
+		try_files {path} {path}.html /index.html
+		file_server
+	}
+}

@@ -1,0 +1,1 @@
+{"transactions":[{"entry_reference":"tx-3","transaction_amount":{"currency":"EUR","amount":"200.00"},"credit_debit_indicator":"DBIT","status":"PDNG","value_date":"2026-11-29","remittance_information":["Exchanged to USD"],"bank_transaction_code":{"description":"Exchange","code":"FX"}}],"continuation_key":null}

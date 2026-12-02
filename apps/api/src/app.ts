@@ -1,0 +1,78 @@
+import { Hono } from "hono";
+import type { Auth } from "./auth";
+import type { BankProvider } from "./bank/provider";
+import { bankConnectionsRepo } from "./repos/bank-connections";
+import { bankCallbackRoute, bankRoutes } from "./routes/bank";
+import { exportRoutes } from "./routes/export";
+import type { Db } from "./db/client";
+import { requireSession } from "./middleware/session";
+import { accountsRepo } from "./repos/accounts";
+import { categoriesRepo } from "./repos/categories";
+import { transactionsRepo } from "./repos/transactions";
+import { accountRoutes } from "./routes/accounts";
+import { categoryRoutes } from "./routes/categories";
+import { healthRoutes } from "./routes/health";
+import { importRoutes } from "./routes/imports";
+import { meRoutes } from "./routes/me";
+import { transactionRoutes } from "./routes/transactions";
+import { categoriser } from "./services/categoriser";
+import { fxService } from "./services/fx";
+import { summaryService } from "./services/summary";
+import { summaryRoutes } from "./routes/summary";
+import { budgetRoutes } from "./routes/budgets";
+import { budgetsService } from "./services/budgets";
+import { recurringRoutes } from "./routes/recurring";
+import { recurringService } from "./services/recurring";
+import type { AuthEnv } from "./types";
+
+export interface AppDeps {
+  db: Db;
+  auth: Auth;
+  bank: BankProvider;
+  /** BANK_TOKEN_KEY: encrypts provider sessions at rest. */
+  bankTokenKey: string;
+  /** Public origin (BETTER_AUTH_URL), used for the bank callback URL. */
+  publicUrl: string;
+}
+
+export function createApp(deps: AppDeps) {
+  const { db, auth } = deps;
+  const app = new Hono().basePath("/api");
+
+  // Public routes. They must be registered before the authenticated sub-app below:
+  // its session middleware matches every path, and Hono runs handlers in order.
+  app.route("/", healthRoutes(db));
+  app.on(["GET", "POST"], "/auth/*", (c) => auth.handler(c.req.raw));
+  const bankDeps = {
+    db,
+    repo: bankConnectionsRepo(db),
+    provider: deps.bank,
+    tokenKey: deps.bankTokenKey,
+    publicUrl: deps.publicUrl,
+  };
+  app.route("/", bankCallbackRoute(bankDeps));
+
+  // Everything below requires a Better Auth session.
+  const authed = new Hono<AuthEnv>();
+  authed.use("*", requireSession(auth));
+  const accounts = accountsRepo(db);
+  const transactions = transactionsRepo(db);
+  const categories = categoriesRepo(db);
+  const fx = fxService(db);
+  authed.route("/", meRoutes(db));
+  authed.route("/", accountRoutes(accounts));
+  authed.route("/", categoryRoutes(categories));
+  const rules = categoriser(db);
+  authed.route("/", transactionRoutes(transactions, accounts, categories, rules, fx));
+  const recurring = recurringService(db, fx);
+  authed.route("/", importRoutes(db, transactions, accounts, rules, recurring));
+  authed.route("/", recurringRoutes(recurring));
+  authed.route("/", bankRoutes(bankDeps));
+  authed.route("/", exportRoutes(db));
+  const summaries = summaryService(db, fx);
+  authed.route("/", summaryRoutes(summaries));
+  authed.route("/", budgetRoutes(budgetsService(db, summaries), categories));
+  app.route("/", authed);
+
+  return app;
+}
