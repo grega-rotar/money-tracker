@@ -1,5 +1,6 @@
 import { screen } from "@testing-library/react-native";
 import { mockFetch } from "../test/mock-fetch";
+import { expectPushedHeader } from "../test/pushed-header";
 import { renderWithClient } from "../test/render";
 import RecurringScreen from "./recurring";
 
@@ -31,5 +32,12 @@ describe("Recurring screen", () => {
     await renderWithClient(<RecurringScreen />);
     expect(await screen.findByText("No recurring payments found yet")).toBeOnTheScreen();
     expect(screen.getByTestId("clink-sleepy", { includeHiddenElements: true })).toBeTruthy();
+  });
+
+  it("renders a title1 header and a 2 px outline divider once scrolled past 8", async () => {
+    mockFetch({ "GET /api/recurring": { status: 200, body: { currency: "EUR", monthlyTotal: 0, items: [] } } });
+    await renderWithClient(<RecurringScreen />);
+    expect(await screen.findByText("No recurring payments found yet")).toBeOnTheScreen();
+    await expectPushedHeader("Recurring payments");
   });
 });

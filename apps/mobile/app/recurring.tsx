@@ -38,7 +38,7 @@ export default function RecurringScreen() {
   });
 
   return (
-    <Screen safeTop={false}>
+    <Screen safeTop={false} divider>
       <Heading>Recurring payments</Heading>
       {recurring.isPending ? (
         <SkeletonRows count={3} />

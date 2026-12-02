@@ -37,7 +37,7 @@ export default function CategoriesScreen() {
   }
 
   return (
-    <Screen safeTop={false}>
+    <Screen safeTop={false} divider>
       <Heading>Categories</Heading>
       <Body muted>Every transaction gets one. Tap one when adding a transaction.</Body>
       <View style={{ gap: 8 }}>

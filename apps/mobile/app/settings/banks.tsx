@@ -85,6 +85,7 @@ export default function BanksScreen() {
   return (
     <Screen
       safeTop={false}
+      divider
       footer={
         visible.length ? (
           <Button title="Connect Revolut" variant="secondary" icon="add" onPress={() => connect.mutate()} loading={connect.isPending} />

@@ -57,6 +57,7 @@ export function Screen({
   fab,
   onScroll,
   safeTop = true,
+  divider = false,
 }: {
   children: ReactNode;
   scroll?: boolean;
@@ -72,17 +73,28 @@ export function Screen({
   onScroll?: (e: NativeSyntheticEvent<NativeScrollEvent>) => void;
   /** Pad for the status bar. Off for screens under a native header. */
   safeTop?: boolean;
+  /** Pushed screens: a 2 px `outline` line under the header once scrolled past 8 (PRD UI-006). */
+  divider?: boolean;
 }) {
   const { colors: c, floating } = useTheme();
+  const [scrolled, setScrolled] = useState(false);
+  const handleScroll = (e: NativeSyntheticEvent<NativeScrollEvent>) => {
+    if (divider) {
+      const past = e.nativeEvent.contentOffset.y > 8;
+      if (past !== scrolled) setScrolled(past);
+    }
+    onScroll?.(e);
+  };
   const insets = useInsets();
   const gutter = useGutter();
   const content = [styles.screen, { paddingHorizontal: gutter, paddingBottom: fab ? 112 : footer ? space.xxl : space.x4 }];
   const body = scroll ? (
     <ScrollView
+      testID="screen-scroll"
       style={{ flex: 1, backgroundColor: c.background }}
       contentContainerStyle={content}
       keyboardShouldPersistTaps="handled"
-      onScroll={onScroll}
+      onScroll={divider || onScroll ? handleScroll : undefined}
       scrollEventThrottle={16}
       refreshControl={
         onRefresh && Platform.OS !== "web" ? (
@@ -101,6 +113,7 @@ export function Screen({
       style={{ flex: 1, backgroundColor: c.background, paddingTop: safeTop ? insets.top : 0 }}
     >
       {header ? <View style={[styles.header, { paddingHorizontal: gutter }]}>{header}</View> : null}
+      {divider && scrolled ? <View testID="header-divider" style={{ height: 2, backgroundColor: c.outline }} /> : null}
       {body}
       {footer ? (
         <View
