@@ -4,24 +4,28 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import * as DocumentPicker from "expo-document-picker";
 import * as ImagePicker from "expo-image-picker";
 import { router } from "expo-router";
-import { useCallback, useEffect, useMemo, useState, type ReactNode } from "react";
+import { Fragment, useCallback, useEffect, useMemo, useState, type ReactNode } from "react";
 import { Platform, StyleSheet, Text, View } from "react-native";
-import Animated, { ZoomIn } from "react-native-reanimated";
+import Animated, { cancelAnimation, useAnimatedStyle, useSharedValue, withRepeat, withSequence, withTiming, ZoomIn } from "react-native-reanimated";
+import Svg, { Line } from "react-native-svg";
 import { AiConsent } from "../components/ai/AiConsent";
 import { Badge } from "../components/Badge";
+import { AiMark } from "../components/brand/AiMark";
+import { Clink } from "../components/brand/Clink";
+import { Confetti } from "../components/brand/Confetti";
 import { BottomSheet } from "../components/BottomSheet";
 import { CategoryGrid } from "../components/CategoryGrid";
 import { DropZone } from "../components/import/DropZone";
 import { ReviewRowItem } from "../components/import/ReviewRowItem";
 import { RowEditorSheet } from "../components/import/RowEditorSheet";
 import { MerchantAvatar } from "../components/MerchantAvatar";
-import { FadeIn, PressableScale, SuccessCheck, Thinking } from "../components/motion";
+import { FadeIn, PressableScale, Thinking } from "../components/motion";
 import { AccountPills } from "../components/Pill";
 import { SegmentedControl } from "../components/SegmentedControl";
 import { EmptyState, InlineRetry, SkeletonCard } from "../components/States";
 import { Body, Button, Card, ErrorText, LinkText, ListGroup, MODAL_SAFE_TOP, Screen, SectionLabel, SheetHeader } from "../components/ui";
 import { api, ApiError } from "../lib/api";
-import { haptics, useMotionEnabled } from "../lib/motion";
+import { easings, haptics, useMotionEnabled } from "../lib/motion";
 import { TRANSACTION_DEPENDENT_KEYS, useAccounts, useAiStatus, useCategories } from "../lib/queries";
 import {
   applyAccount,
@@ -45,6 +49,8 @@ type Result = { imported: number; duplicates: number; skipped: number; left: num
 type Filter = "all" | "check" | "dupes";
 
 const ANALYSE_STEPS = ["Reading your file", "Finding transactions", "Sorting into categories"];
+/** The active path node's pulse (PRD UI-012): scale 1 → 1.06 and back, one loop every 900 ms. */
+const ANALYSE_PULSE = { scale: 1.06, loop: 900 } as const;
 
 function plural(n: number, one: string, many = `${one}s`) {
   return `${n} ${n === 1 ? one : many}`;
@@ -76,9 +82,60 @@ function FileChip({ name, fileType }: { name: string; fileType?: string }) {
 
 /* ------------------------------ Step 2 ------------------------------ */
 
-function Analysing({ fileName, fileType, onCancel }: { fileName: string; fileType?: string; onCancel: () => void }) {
+/** One node of the analysing path: done (Grape with a check), active (pulsing ai ring) or pending. */
+function StepNode({ index, state }: { index: number; state: "done" | "active" | "pending" }) {
   const c = useColors();
   const motion = useMotionEnabled();
+  const scale = useSharedValue(1);
+  const active = state === "active";
+  useEffect(() => {
+    cancelAnimation(scale);
+    scale.value = 1;
+    if (!motion || !active) return;
+    const half = ANALYSE_PULSE.loop / 2;
+    scale.value = withRepeat(
+      withSequence(
+        withTiming(ANALYSE_PULSE.scale, { duration: half, easing: easings.inOut }),
+        withTiming(1, { duration: half, easing: easings.inOut }),
+      ),
+      -1,
+    );
+    return () => cancelAnimation(scale);
+  }, [motion, active, scale]);
+  const pulse = useAnimatedStyle(() => ({ transform: [{ scale: scale.value }] }));
+  const look =
+    state === "done"
+      ? { backgroundColor: c.primary, borderColor: c.primary, borderWidth: 3 }
+      : active
+        ? { backgroundColor: c.surface, borderColor: c.ai, borderWidth: 3 }
+        : { backgroundColor: c.surface, borderColor: c.outline, borderWidth: 3 };
+  return (
+    <Animated.View testID={`analyse-node-${index}`} style={[styles.node, look, motion && active ? pulse : null]}>
+      {state === "done" ? (
+        <Animated.View entering={motion ? ZoomIn.duration(200) : undefined}>
+          <Ionicons testID="analyse-check" name="checkmark" size={22} color={c.onPrimary} />
+        </Animated.View>
+      ) : active ? (
+        <View style={[styles.nodeDot, { backgroundColor: c.ai }]} />
+      ) : null}
+    </Animated.View>
+  );
+}
+
+/** The 4 px dashed `outline` track between two path nodes. */
+function PathTrack() {
+  const c = useColors();
+  return (
+    <View testID="analyse-track" style={styles.track}>
+      <Svg width={4} height={20}>
+        <Line testID="analyse-track-line" x1={2} y1={0} x2={2} y2={20} stroke={c.outline} strokeWidth={4} strokeDasharray="4 4" />
+      </Svg>
+    </View>
+  );
+}
+
+export function Analysing({ fileName, fileType, onCancel }: { fileName: string; fileType?: string; onCancel: () => void }) {
+  const c = useColors();
   const [done, setDone] = useState(0);
   const [slow, setSlow] = useState(false);
   useEffect(() => {
@@ -89,22 +146,21 @@ function Analysing({ fileName, fileType, onCancel }: { fileName: string; fileTyp
   }, []);
   return (
     <View testID="smart-import-analysing" style={styles.centre}>
-      <Thinking size={40} label="Reading your file…" />
+      <Thinking size={56} label="Reading your file…" />
       <View style={{ alignItems: "center", alignSelf: "stretch" }}>
         <FileChip name={fileName} fileType={fileType} />
       </View>
-      <Card style={{ alignSelf: "stretch", gap: 14 }}>
+      <Card style={{ alignSelf: "stretch" }}>
         {ANALYSE_STEPS.map((label, i) => (
-          <View key={label} style={styles.stepRow}>
-            {i < done ? (
-              <Animated.View entering={motion ? ZoomIn.duration(200) : undefined}>
-                <Ionicons name="checkmark-circle" size={22} color={c.income} />
-              </Animated.View>
-            ) : (
-              <Ionicons name="ellipse-outline" size={22} color={i === done ? c.ai : c.border} />
-            )}
-            <Text style={[type.body, { color: i <= done ? c.text : c.muted, fontWeight: i === done ? "600" : "400" }]}>{label}</Text>
-          </View>
+          <Fragment key={label}>
+            {i > 0 ? <PathTrack /> : null}
+            <View style={styles.stepRow}>
+              <View accessible={false} importantForAccessibility="no-hide-descendants" aria-hidden>
+                <StepNode index={i} state={i < done ? "done" : i === done ? "active" : "pending"} />
+              </View>
+              <Text style={[type.body, { color: i <= done ? c.text : c.muted, fontWeight: i === done ? "600" : "400", flex: 1 }]}>{label}</Text>
+            </View>
+          </Fragment>
         ))}
       </Card>
       <Text style={[type.caption, { color: c.muted, textAlign: "center" }]}>
@@ -150,7 +206,7 @@ function Review({
 
   function pickCategory(row: ReviewRow, categoryId: string) {
     haptics.selection();
-    update(row.i, { categoryId, edited: true });
+    update(row.i, { categoryId, categorySource: categoryId !== row.categoryId ? null : row.categorySource, edited: true });
     setPicking(null);
     const key = merchantKey(row);
     const same = rows.filter((r) => merchantKey(r) === key);
@@ -167,7 +223,7 @@ function Review({
           {`${plural(rows.length, "transaction")} found`}
         </Text>
         <View style={styles.badges}>
-          {docLine ? <Badge label={docLine} tone="ai" icon="sparkles" /> : null}
+          {docLine ? <Badge label={docLine} tone="ai" art={<AiMark size={14} decorative />} /> : null}
           {toCheck ? <Badge label={`${toCheck} to check`} tone="warning" /> : null}
           {dupes ? <Badge label={`${dupes} already added`} /> : null}
           {transfers ? <Badge label={plural(transfers, "transfer")} /> : null}
@@ -186,7 +242,7 @@ function Review({
       <View style={{ gap: 8 }}>
         <View style={styles.badges}>
           <Text style={[type.caption, { color: c.muted }]}>Account</Text>
-          {chosen && chosen === detected ? <Badge label="Detected" tone="ai" icon="sparkles" /> : null}
+          {chosen && chosen === detected ? <Badge label="Detected" tone="ai" art={<AiMark size={14} decorative />} /> : null}
         </View>
         <AccountPills
           accounts={accounts}
@@ -223,7 +279,7 @@ function Review({
             icon="color-wand-outline"
             variant="secondary"
             onPress={() => {
-              setRows((rs) => rs.map((r) => (merchantKey(r) === bulk.key ? { ...r, categoryId: bulk.categoryId, edited: true } : r)));
+              setRows((rs) => rs.map((r) => (merchantKey(r) === bulk.key ? { ...r, categoryId: bulk.categoryId, categorySource: r.categoryId === bulk.categoryId ? r.categorySource : null, edited: true } : r)));
               setBulk(null);
             }}
           />
@@ -276,7 +332,7 @@ function Done({ result, onAnother }: { result: Result; onAnother: () => void }) 
   const c = useColors();
   return (
     <View testID="smart-import-result" style={styles.centre}>
-      <SuccessCheck size={72} />
+      <AiMark size={72} state="done" />
       <View style={{ alignItems: "center" }}>
         <Text style={[type.displaySm, { color: c.text }]}>{result.imported}</Text>
         <Text style={[type.headline, { color: c.text }]}>{result.imported === 1 ? "transaction added" : "transactions added"}</Text>
@@ -447,7 +503,7 @@ export default function SmartImportScreen() {
   } else if (!ai.available) {
     content = (
       <EmptyState
-        icon="cloud-upload-outline"
+        art={<AiMark size={56} />}
         message="Smart import isn't available right now. You can still import a Revolut CSV."
         action="Import Revolut CSV"
         onAction={() => router.replace("/import")}
@@ -475,11 +531,11 @@ export default function SmartImportScreen() {
     const csv = d.fileType === "csv" || d.fileType === "revolut_csv" || /\.csv$/i.test(d.filename);
     content = (
       <View style={{ gap: 16 }}>
+        <View style={{ alignItems: "center" }}>
+          <Clink mood="oops" size={96} />
+        </View>
         <Card testID="smart-import-failed" style={{ backgroundColor: c.dangerSoft }}>
-          <View style={styles.row}>
-            <Ionicons name="alert-circle" size={22} color={c.danger} />
-            <Text style={[type.headline, { color: c.text, flex: 1 }]}>{"We couldn't read this file."}</Text>
-          </View>
+          <Text style={[type.headline, { color: c.text }]}>{"We couldn't read this file."}</Text>
           {d.error ? <Body>{d.error}</Body> : null}
           <FileChip name={d.filename} fileType={d.fileType} />
         </Card>
@@ -581,7 +637,13 @@ export default function SmartImportScreen() {
   }
 
   return (
-    <Screen safeTop={MODAL_SAFE_TOP} header={<SheetHeader title="Smart import" onClose={onClose} />} footer={footer}>
+    <Screen
+      safeTop={MODAL_SAFE_TOP}
+      header={<SheetHeader title="Smart import" onClose={onClose} />}
+      footer={footer}
+      // FR-10: a finished commit celebrates (a resumed, already-committed draft does not).
+      overlay={result ? <Confetti /> : null}
+    >
       {content}
       <BottomSheet
         visible={confirmDiscard}
@@ -619,6 +681,9 @@ const styles = StyleSheet.create({
   centre: { alignItems: "center", gap: 20, paddingTop: 24 },
   row: { flexDirection: "row", alignItems: "center", gap: 8 },
   stepRow: { flexDirection: "row", alignItems: "center", gap: 12 },
+  node: { width: 40, height: 40, borderRadius: 20, alignItems: "center", justifyContent: "center" },
+  nodeDot: { width: 12, height: 12, borderRadius: 6 },
+  track: { width: 40, alignItems: "center" },
   badges: { flexDirection: "row", flexWrap: "wrap", alignItems: "center", gap: 6 },
   fileChip: { flexDirection: "row", alignItems: "center", gap: 8, height: 36, paddingHorizontal: 14, borderRadius: radius.pill, alignSelf: "flex-start", maxWidth: "100%" },
   note: { flexDirection: "row", gap: 8, padding: 12, borderRadius: radius.md, alignItems: "flex-start" },

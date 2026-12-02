@@ -2,12 +2,15 @@ import Ionicons from "@expo/vector-icons/Ionicons";
 import { useRef, type ReactNode } from "react";
 import { ScrollView, StyleSheet, Text, View, useWindowDimensions, type LayoutChangeEvent } from "react-native";
 import { categoryIcon, categoryInk, categoryTint } from "../lib/category-style";
-import { haptics } from "../lib/motion";
 import { useColors, useTheme } from "../lib/theme";
-import { radius, space, type } from "../lib/tokens";
-import { PressableScale } from "./motion";
+import { lip, radius, space, type } from "../lib/tokens";
+import { Chunky } from "./Chunky";
 
-/** One selectable pill (40 tall, 4 hit slop). Used by every pill picker. */
+/**
+ * One selectable pill (PRD §8.6): 40 tall plus a 3 dp lip, 4 dp vertical hit slop.
+ * Selected is a Grape face on a `primaryLip` lip; unselected is `surface` with a 2 px
+ * `outlineStrong` border. Used by every pill picker.
+ */
 export function Pill({
   label,
   selected,
@@ -15,6 +18,7 @@ export function Pill({
   leading,
   role = "radio",
   onLayout,
+  testID,
 }: {
   label: string;
   selected: boolean;
@@ -22,27 +26,33 @@ export function Pill({
   leading?: ReactNode;
   role?: "radio" | "button";
   onLayout?: (e: LayoutChangeEvent) => void;
+  testID?: string;
 }) {
   const c = useColors();
   return (
-    <PressableScale
+    <Chunky
+      testID={testID}
+      faceTestID={testID ? `${testID}-face` : undefined}
       accessibilityRole={role}
       accessibilityLabel={label}
       accessibilityState={role === "radio" ? { selected, checked: selected } : { selected }}
-      onPress={() => {
-        haptics.selection();
-        onPress();
-      }}
+      onPress={onPress}
       onLayout={onLayout}
-      scaleTo={0.95}
-      hitSlop={4}
-      style={[styles.pill, { backgroundColor: selected ? c.primary : c.surface2, paddingLeft: leading ? 6 : 16 }]}
+      hitSlop={{ top: 4, bottom: 4 }}
+      lipColor={selected ? c.primaryLip : null}
+      depth={lip.buttonSm}
+      pressDepth={2}
+      radius={radius.pill}
+      faceStyle={[
+        styles.pill,
+        { backgroundColor: selected ? c.primary : c.surface, borderColor: selected ? c.primary : c.outlineStrong, paddingLeft: leading ? 6 : 16 },
+      ]}
     >
       {leading}
-      <Text numberOfLines={1} style={[type.callout, { color: selected ? c.onPrimary : c.text, fontWeight: selected ? "600" : "500" }]}>
+      <Text numberOfLines={1} maxFontSizeMultiplier={type.callout.maxFontSizeMultiplier} style={[type.callout, { color: selected ? c.onPrimary : c.text }]}>
         {label}
       </Text>
-    </PressableScale>
+    </Chunky>
   );
 }
 
@@ -186,7 +196,7 @@ function useBleed(): number {
 }
 
 const styles = StyleSheet.create({
-  pill: { height: 40, borderRadius: radius.pill, paddingRight: 16, flexDirection: "row", alignItems: "center", gap: 8 },
+  pill: { minHeight: 40, borderWidth: 2, paddingRight: 16, flexDirection: "row", alignItems: "center", gap: 8 },
   wrapRow: { flexDirection: "row", flexWrap: "wrap", gap: 8 },
   scrollRow: { gap: 8, paddingVertical: 4 },
   dot: { width: 28, height: 28, borderRadius: 14, alignItems: "center", justifyContent: "center" },

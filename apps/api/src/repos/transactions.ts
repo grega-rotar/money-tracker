@@ -1,4 +1,4 @@
-import { and, desc, eq, gte, lt, sql, type SQL } from "drizzle-orm";
+import { and, desc, eq, gte, inArray, lt, sql, type SQL } from "drizzle-orm";
 import type { Db } from "../db/client";
 import { accounts, categories, transactions } from "../db/schema";
 
@@ -258,6 +258,27 @@ export function transactionsRepo(db: Db) {
           .set({ isTransfer: 1, transferPairId: aId })
           .where(and(eq(transactions.userId, userId), eq(transactions.id, bId)));
       });
+    },
+
+    /**
+     * Distinct local dates ("YYYY-MM-DD" in `timeZone`) on which the user logged a transaction by
+     * hand or by import (bank sync excluded), within the 400 days up to `now`. The zone is a bound
+     * parameter; callers validate it first.
+     */
+    async loggedDates(userId: string, timeZone: string, now: Date): Promise<string[]> {
+      const at = now.toISOString();
+      const rows = await db
+        .selectDistinct({ day: sql<string>`to_char((${transactions.createdAt} at time zone ${timeZone})::date, 'YYYY-MM-DD')` })
+        .from(transactions)
+        .where(
+          and(
+            eq(transactions.userId, userId),
+            inArray(transactions.source, ["manual", "csv", "smart"]),
+            sql`${transactions.createdAt} <= ${at}::timestamptz`,
+            sql`${transactions.createdAt} > ${at}::timestamptz - interval '400 days'`,
+          ),
+        );
+      return rows.map((r) => r.day);
     },
   };
 }

@@ -46,6 +46,7 @@ const ROUTES: { method: string; path: string; access: "public" | "user" }[] = [
   { method: "GET", path: "/api/budgets", access: "user" },
   { method: "PUT", path: "/api/budgets", access: "user" },
   { method: "GET", path: "/api/summary", access: "user" },
+  { method: "GET", path: "/api/streak", access: "user" },
   { method: "GET", path: "/api/recurring", access: "user" },
   { method: "PATCH", path: "/api/recurring/:id", access: "user" },
   { method: "GET", path: "/api/export.csv", access: "user" },

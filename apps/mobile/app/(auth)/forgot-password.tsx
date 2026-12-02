@@ -1,10 +1,11 @@
 import { router } from "expo-router";
 import { useState } from "react";
 import { AuthScreen } from "../../components/AuthScreen";
-import { SuccessCheck } from "../../components/motion";
-import { Body, Button, Heading, LinkText, TextField } from "../../components/ui";
+import { Clink } from "../../components/brand/Clink";
+import { Body, Button, LinkText, TextField } from "../../components/ui";
 import { authClient } from "../../lib/auth-client";
 import { appUrl } from "../../lib/links";
+import { haptics } from "../../lib/motion";
 import { isValidEmail } from "../../lib/validation";
 
 export const RESET_SENT = "If an account exists for that email, we sent a reset link.";
@@ -19,6 +20,7 @@ export default function ForgotPasswordScreen() {
     const trimmed = email.trim();
     if (!isValidEmail(trimmed)) {
       setEmailError("Enter a valid email address");
+      haptics.error();
       return;
     }
     setEmailError(null);
@@ -30,13 +32,14 @@ export default function ForgotPasswordScreen() {
   }
 
   return (
-    <AuthScreen top={sent ? <SuccessCheck /> : undefined}>
-      <Heading>Reset your password</Heading>
-      {sent ? (
-        <Body>{RESET_SENT}</Body>
-      ) : (
+    <AuthScreen
+      top={sent ? <Clink mood="cheer" size={120} /> : undefined}
+      title="Reset your password"
+      subtitle={sent ? <Body>{RESET_SENT}</Body> : "Enter your email and we'll send you a link to choose a new password."}
+      links={<LinkText align="center" onPress={() => router.replace("/login")}>Back to Log in</LinkText>}
+    >
+      {sent ? null : (
         <>
-          <Body muted>Enter your email and we&apos;ll send you a link to choose a new password.</Body>
           <TextField
             label="Email"
             value={email}
@@ -52,7 +55,6 @@ export default function ForgotPasswordScreen() {
           <Button title="Send reset link" onPress={submit} loading={loading} />
         </>
       )}
-      <LinkText align="center" onPress={() => router.replace("/login")}>Back to Log in</LinkText>
     </AuthScreen>
   );
 }

@@ -1,10 +1,11 @@
-import { isValidMonth, monthOf, parseAmount, toInputAmount } from "@money/core";
+import { budgetHealth, formatMoney, isValidMonth, monthOf, monthPace, parseAmount, sortByHealth, today, toInputAmount } from "@money/core";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { router, useLocalSearchParams } from "expo-router";
 import { useState } from "react";
-import { View } from "react-native";
+import { StyleSheet, Text, View } from "react-native";
 import { BalanceHeader } from "../../components/BalanceHeader";
 import { BottomSheet } from "../../components/BottomSheet";
+import { Clink } from "../../components/brand/Clink";
 import { BudgetRow } from "../../components/BudgetRow";
 import { CategoryGrid } from "../../components/CategoryGrid";
 import { MonthSwitcher } from "../../components/MonthSwitcher";
@@ -17,6 +18,7 @@ import { api, ApiError } from "../../lib/api";
 import { haptics } from "../../lib/motion";
 import { useCategories } from "../../lib/queries";
 import { useColors } from "../../lib/theme";
+import { radius, space, type } from "../../lib/tokens";
 import type { BudgetLine } from "../../lib/types";
 
 export default function BudgetsScreen() {
@@ -47,7 +49,10 @@ export default function BudgetsScreen() {
       setCategoryId(null);
       toast("Budget saved");
     },
-    onError: (e) => setError(e instanceof ApiError ? e.message : "Something went wrong. Try again."),
+    onError: (e) => {
+      haptics.error();
+      setError(e instanceof ApiError ? e.message : "Something went wrong. Try again.");
+    },
   });
 
   function open(line?: BudgetLine) {
@@ -57,11 +62,16 @@ export default function BudgetsScreen() {
     setEditing(true);
   }
 
+  function fail(message: string) {
+    haptics.error();
+    setError(message);
+  }
+
   function submit() {
     setError(null);
-    if (!categoryId) return setError("Pick a category");
+    if (!categoryId) return fail("Pick a category");
     const minor = parseAmount(amount, currency);
-    if (minor === null || minor <= 0) return setError("Budget must be greater than 0");
+    if (minor === null || minor <= 0) return fail("Budget must be greater than 0");
     save.mutate({ categoryId, amount: minor, fromMonth: month });
   }
 
@@ -73,6 +83,11 @@ export default function BudgetsScreen() {
   const left = totalBudget - totalSpent;
   const totalPercent = totalBudget ? Math.round((totalSpent / totalBudget) * 100) : 0;
   const totalStatus = left < 0 ? "over" : totalPercent >= 80 ? "warning" : "ok";
+  // Health against the month's pace (past months: the whole month); the tick only in the current month.
+  const now = today();
+  const pace = monthPace(month, now);
+  const isCurrent = month === now.slice(0, 7);
+  const firstOver = sortByHealth(items.map((b) => ({ ...b, ...pace }))).find((b) => budgetHealth(b) === "over");
 
   return (
     <Screen>
@@ -86,7 +101,6 @@ export default function BudgetsScreen() {
         <InlineRetry what="budgets" onRetry={() => budgets.refetch()} />
       ) : items.length === 0 ? (
         <EmptyState
-          icon="pie-chart-outline"
           message="No budgets yet"
           hint="Pick a category and how much you want to spend on it each month."
           action="Set a budget"
@@ -105,15 +119,33 @@ export default function BudgetsScreen() {
               <ProgressBar percent={totalPercent} status={totalStatus} label={`Total budget ${totalPercent}%`} />
             </BalanceHeader>
           </FadeIn>
+          {firstOver ? (
+            <FadeIn>
+              <View testID="budget-worried" style={[styles.worried, { backgroundColor: c.dangerSoft }]}>
+                <Clink mood="worried" size={56} />
+                <Text style={[type.callout, styles.worriedText, { color: c.text }]}>
+                  {`${firstOver.name} is ${formatMoney(firstOver.spent - firstOver.budget, budgets.data.currency)} over.`}
+                </Text>
+              </View>
+            </FadeIn>
+          ) : null}
           <SectionLabel>By category</SectionLabel>
           <ListGroup inset={64}>
             {items.map((b, i) => (
               <FadeIn key={b.categoryId} index={i}>
-                <BudgetRow line={b} currency={budgets.data.currency} icon={icons[b.categoryId]} index={i} onPress={() => open(b)} />
+                <BudgetRow
+                  line={b}
+                  currency={budgets.data.currency}
+                  icon={icons[b.categoryId]}
+                  index={i}
+                  pace={pace}
+                  paceTick={isCurrent}
+                  onPress={() => open(b)}
+                />
               </FadeIn>
             ))}
           </ListGroup>
-          <Button title="Set a budget" variant="secondary" icon="add" onPress={() => open()} />
+          <Button testID="budgets-set-button" title="Set a budget" variant="secondary" icon="add" onPress={() => open()} />
         </>
       )}
       <BottomSheet
@@ -150,3 +182,8 @@ export default function BudgetsScreen() {
     </Screen>
   );
 }
+
+const styles = StyleSheet.create({
+  worried: { flexDirection: "row", alignItems: "center", gap: space.md, padding: space.md, borderRadius: radius.lg },
+  worriedText: { flex: 1, minWidth: 0 },
+});

@@ -75,7 +75,7 @@ export function CategoryChart({
           const share = i.amount / total;
           return (
             <FadeIn key={i.categoryId ?? "none"} index={idx} delay={motion ? 200 : 0}>
-              {idx > 0 ? <View style={[styles.hairline, { backgroundColor: c.border }]} /> : null}
+              {idx > 0 ? <View style={[styles.hairline, { backgroundColor: c.outline }]} /> : null}
               <PressableScale
                 testID="category-legend-item"
                 accessibilityRole="button"

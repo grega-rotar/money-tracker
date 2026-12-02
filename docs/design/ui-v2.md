@@ -1,5 +1,7 @@
 # Money Tracker UI v2: design system and screen spec
 
+> Note (2026-12-02): §1.1 stays binding. §2 onwards is superseded by §8 of `tasks/prd-playful-redesign.md` wherever they conflict.
+
 Status: spec for the `v2-smart-import-redesign` branch. Scope: `apps/mobile` (Android, iOS, web from one Expo Router codebase).
 
 Direction: a calm, dark-first fintech app in the same family as modern neo-bank and broker apps. That means one huge number per screen, soft layered surfaces instead of borders, round avatars, pill controls and quick, quiet motion. The design is original. It borrows no names, logos, brand colours or icon sets from any real bank or broker.

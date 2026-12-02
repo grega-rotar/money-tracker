@@ -2,10 +2,11 @@ import { router } from "expo-router";
 import { useState } from "react";
 import { View } from "react-native";
 import { AuthScreen, PasswordField } from "../../components/AuthScreen";
-import { SuccessCheck } from "../../components/motion";
-import { Body, Button, ErrorText, Heading, LinkText, TextField } from "../../components/ui";
+import { Clink } from "../../components/brand/Clink";
+import { Body, Button, ErrorText, LinkText, TextField } from "../../components/ui";
 import { authClient } from "../../lib/auth-client";
 import { authErrorMessage } from "../../lib/auth-errors";
+import { haptics } from "../../lib/motion";
 import { isValidEmail } from "../../lib/validation";
 
 export default function SignupScreen() {
@@ -16,6 +17,7 @@ export default function SignupScreen() {
   const [loading, setLoading] = useState(false);
   const [sentTo, setSentTo] = useState<string | null>(null);
   const [resent, setResent] = useState<string | null>(null);
+  const [failures, setFailures] = useState(0);
 
   async function resend() {
     if (!sentTo) return;
@@ -28,6 +30,7 @@ export default function SignupScreen() {
     const trimmed = email.trim();
     if (!isValidEmail(trimmed)) {
       setEmailError("Enter a valid email address");
+      haptics.error();
       return;
     }
     setEmailError(null);
@@ -41,6 +44,8 @@ export default function SignupScreen() {
     setLoading(false);
     if (error) {
       setFormError(authErrorMessage(error));
+      setFailures((n) => n + 1);
+      haptics.error();
       return;
     }
     setSentTo(trimmed);
@@ -48,20 +53,29 @@ export default function SignupScreen() {
 
   if (sentTo) {
     return (
-      <AuthScreen top={<SuccessCheck />}>
-        <Heading>Check your email</Heading>
-        <Body>We sent a link to {sentTo}</Body>
-        <Body muted>Open it on this device to confirm your email and log in.</Body>
+      <AuthScreen
+        top={<Clink mood="cheer" size={120} />}
+        title="Check your email"
+        subtitle={
+          <>
+            <Body>We sent a link to {sentTo}</Body>
+            <Body muted>Open it on this device to confirm your email and log in.</Body>
+          </>
+        }
+        links={<LinkText align="center" onPress={() => router.replace("/login")}>Back to Log in</LinkText>}
+      >
         <Button title="Resend email" variant="secondary" onPress={resend} />
         {resent ? <Body muted>{resent}</Body> : null}
-        <LinkText align="center" onPress={() => router.replace("/login")}>Back to Log in</LinkText>
       </AuthScreen>
     );
   }
 
   return (
-    <AuthScreen>
-      <Heading>Create your account</Heading>
+    <AuthScreen
+      title="Create your account"
+      shake={failures}
+      links={<LinkText align="center" onPress={() => router.replace("/login")}>Already have an account? Log in</LinkText>}
+    >
       <TextField
         label="Email"
         value={email}
@@ -79,7 +93,6 @@ export default function SignupScreen() {
       </View>
       {formError ? <ErrorText>{formError}</ErrorText> : null}
       <Button title="Sign up" onPress={submit} loading={loading} />
-      <LinkText align="center" onPress={() => router.replace("/login")}>Already have an account? Log in</LinkText>
     </AuthScreen>
   );
 }

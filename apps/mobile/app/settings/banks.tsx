@@ -85,6 +85,7 @@ export default function BanksScreen() {
   return (
     <Screen
       safeTop={false}
+      divider
       footer={
         visible.length ? (
           <Button title="Connect Revolut" variant="secondary" icon="add" onPress={() => connect.mutate()} loading={connect.isPending} />
@@ -100,7 +101,6 @@ export default function BanksScreen() {
         <InlineRetry what="bank connections" onRetry={() => connections.refetch()} />
       ) : visible.length === 0 ? (
         <EmptyState
-          icon="business-outline"
           message="No banks connected"
           hint="Connect your bank and new transactions arrive on their own."
           action="Connect a bank"

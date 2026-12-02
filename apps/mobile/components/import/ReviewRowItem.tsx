@@ -37,6 +37,8 @@ export function ReviewRowItem({
   const conf = row.edited ? "high" : confidenceOf(row.confidence);
   const dot = conf === "high" ? c.income : conf === "medium" ? c.warning : c.danger;
   const chipColor = category?.color ?? c.warning;
+  // "AI suggested" (PRD UI-012): a dashed ai border until the user picks a category themselves.
+  const aiSuggested = row.categorySource === "ai";
   return (
     <Animated.View layout={motion ? LinearTransition.duration(200) : undefined} exiting={motion ? FadeOut.duration(200) : undefined}>
       <FadeIn index={index} testID="smart-import-row" style={[styles.row, !row.include && { opacity: 0.5 }]}>
@@ -89,7 +91,12 @@ export function ReviewRowItem({
             onPress={onPickCategory}
             scaleTo={0.95}
             hitSlop={8}
-            style={[styles.chip, { backgroundColor: category ? categoryTint(chipColor, scheme) : c.warningSoft }]}
+            testID={aiSuggested ? "ai-suggested-chip" : undefined}
+            style={[
+              styles.chip,
+              { backgroundColor: category ? categoryTint(chipColor, scheme) : c.warningSoft },
+              aiSuggested ? { borderStyle: "dashed", borderColor: c.ai } : { borderStyle: "solid", borderColor: c.outline },
+            ]}
           >
             <Ionicons
               name={category ? categoryIcon(category.icon) : "add-circle-outline"}
@@ -119,5 +126,5 @@ const styles = StyleSheet.create({
   middle: { flex: 1, minWidth: 0, gap: 2 },
   right: { alignItems: "flex-end", flexShrink: 0 },
   meta: { flexDirection: "row", flexWrap: "wrap", alignItems: "center", gap: 6, paddingLeft: 92, paddingRight: 16, paddingBottom: 12, marginTop: -4 },
-  chip: { flexDirection: "row", alignItems: "center", gap: 4, height: 28, paddingHorizontal: 10, borderRadius: radius.pill, maxWidth: 180 },
+  chip: { flexDirection: "row", alignItems: "center", gap: 4, height: 28, paddingHorizontal: 10, borderRadius: radius.pill, borderWidth: 1.5, maxWidth: 180 },
 });

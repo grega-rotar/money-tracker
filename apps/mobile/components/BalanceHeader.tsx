@@ -80,6 +80,7 @@ export function BalanceHeader({
   color,
   delta,
   children,
+  testID,
 }: {
   overline: string;
   label?: string;
@@ -90,6 +91,8 @@ export function BalanceHeader({
   color?: string;
   delta?: Delta | null;
   children?: ReactNode;
+  /** On the hero text node (Home passes `home-spent`). */
+  testID?: string;
 }) {
   const c = useColors();
   const final = (label ? `${label} ` : "") + (signed ? formatSignedMoney(value, currency) : formatMoney(value, currency)) + (suffix ?? "");
@@ -98,6 +101,7 @@ export function BalanceHeader({
     <View style={styles.wrap}>
       <Text style={[type.overline, { color: c.muted }]}>{overline}</Text>
       <Text
+        testID={testID}
         numberOfLines={1}
         adjustsFontSizeToFit
         minimumFontScale={0.6}

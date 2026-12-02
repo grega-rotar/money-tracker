@@ -73,6 +73,8 @@ function Editor({
       date,
       description: description.trim(),
       categoryId,
+      // A category the user chose is no longer an AI suggestion (client-only, not sent).
+      categorySource: categoryId !== row.categoryId ? null : row.categorySource,
       accountId,
       learn: Boolean(learn && categoryId),
       edited: row.edited || changed,
@@ -115,8 +117,8 @@ function Editor({
           value={expense}
           onValueChange={setExpense}
           trackColor={{ true: c.primary, false: c.income }}
-          thumbColor="#FFFFFF"
-          {...(Platform.OS === "web" ? ({ activeThumbColor: "#FFFFFF" } as object) : {})}
+          thumbColor={c.onPrimary}
+          {...(Platform.OS === "web" ? ({ activeThumbColor: c.onPrimary } as object) : {})}
         />
       </View>
       <TextField

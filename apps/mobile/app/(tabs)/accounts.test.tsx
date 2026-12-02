@@ -32,5 +32,14 @@ describe("Accounts tab", () => {
     await renderWithClient(<AccountsScreen />);
     expect(await screen.findByText("No accounts yet")).toBeOnTheScreen();
     expect(screen.getAllByRole("button", { name: "Add account" }).length).toBeGreaterThan(0);
+    expect(screen.getByTestId("clink-sleepy", { includeHiddenElements: true })).toBeTruthy();
+  });
+
+  it("shows Clink oops and Couldn't load accounts. on a load error", async () => {
+    mockFetch({ "GET /api/accounts": { status: 500, body: { error: "boom" } } });
+    await renderWithClient(<AccountsScreen />);
+    expect(await screen.findByText("Couldn't load accounts.")).toBeOnTheScreen();
+    expect(screen.getByTestId("clink-oops", { includeHiddenElements: true })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Retry" })).toBeOnTheScreen();
   });
 });

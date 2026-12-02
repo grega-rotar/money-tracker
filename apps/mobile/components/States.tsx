@@ -1,11 +1,11 @@
 import Ionicons from "@expo/vector-icons/Ionicons";
 import { useEffect, useState, type ReactNode } from "react";
-import { StyleSheet, Text, View, type DimensionValue, type StyleProp, type ViewStyle } from "react-native";
+import { StyleSheet, Text, useWindowDimensions, View, type DimensionValue, type StyleProp, type ViewStyle } from "react-native";
 import Animated, { cancelAnimation, Easing, useAnimatedStyle, useSharedValue, withRepeat, withTiming } from "react-native-reanimated";
-import type { IoniconName } from "../lib/category-style";
 import { useMotionEnabled } from "../lib/motion";
 import { useColors } from "../lib/theme";
 import { radius, space, type } from "../lib/tokens";
+import { Clink, type ClinkMood } from "./brand/Clink";
 import { PressableScale } from "./motion";
 import { Button, Card, ListGroup } from "./ui";
 
@@ -83,41 +83,53 @@ export function SkeletonCard({ lines = 3 }: { lines?: number }) {
   );
 }
 
+/** A load error: Clink oops, `Couldn't load {what}.` and a Retry button (PRD §8.10). */
 export function InlineRetry({ what, onRetry }: { what: string; onRetry: () => void }) {
   const c = useColors();
   return (
-    <View style={[styles.retry, { backgroundColor: c.dangerSoft }]}>
-      <Ionicons name="alert-circle" size={22} color={c.danger} />
-      <Text style={[type.callout, { color: c.text, flex: 1 }]}>Couldn&apos;t load {what}.</Text>
-      <Text accessibilityRole="button" onPress={onRetry} style={[type.callout, styles.retryButton, { color: c.danger }]}>
-        Retry
-      </Text>
+    <View testID="inline-retry" style={styles.retry}>
+      <Clink mood="oops" size={96} />
+      <Text style={[type.headline, { color: c.text, textAlign: "center" }]}>Couldn&apos;t load {what}.</Text>
+      <View style={{ alignSelf: "center" }}>
+        <Button title="Retry" variant="secondary" size="md" fullWidth={false} onPress={onRetry} />
+      </View>
     </View>
   );
 }
 
+/**
+ * An empty list: Clink (sleepy by default) at 160, 120 under 360 width, the message, an
+ * optional hint and a primary action when `onAction` is given (PRD §8.6, §8.9).
+ */
 export function EmptyState({
   message,
   hint,
-  icon = "receipt-outline",
+  mood = "sleepy",
+  size,
+  art,
   action,
   onAction,
   children,
+  testID,
 }: {
   message: string;
   hint?: string;
-  icon?: IoniconName;
+  mood?: ClinkMood;
+  /** Mascot size; defaults to 160 (120 under 360 width). */
+  size?: number;
+  /** Rendered in place of the mascot (e.g. `<AiMark size={56} />`). */
+  art?: ReactNode;
   action?: string;
   onAction?: () => void;
   children?: ReactNode;
+  testID?: string;
 }) {
   const c = useColors();
+  const { width } = useWindowDimensions();
   return (
-    <View style={styles.empty}>
-      <View style={[styles.emptyIcon, { backgroundColor: c.primarySoft }]}>
-        <Ionicons name={icon} size={30} color={c.primary} />
-      </View>
-      <Text style={[type.headline, { color: c.text, textAlign: "center" }]}>{message}</Text>
+    <View testID={testID} style={styles.empty}>
+      {art ?? <Clink mood={mood} size={size ?? (width < 360 ? 120 : 160)} />}
+      <Text style={[type.title2, { color: c.text, textAlign: "center" }]}>{message}</Text>
       {hint ? <Text style={[type.body, { color: c.muted, textAlign: "center" }]}>{hint}</Text> : null}
       {action && onAction ? (
         <View style={styles.emptyActions}>
@@ -146,10 +158,8 @@ export function Banner({ text, onPress }: { text: string; onPress: () => void })
 const styles = StyleSheet.create({
   band: { position: "absolute", top: -20, bottom: -20 },
   skeletonRow: { flexDirection: "row", alignItems: "center", gap: 12, height: 64, paddingHorizontal: 16 },
-  retry: { flexDirection: "row", alignItems: "center", gap: 10, borderRadius: radius.lg, paddingLeft: 16, paddingRight: 8, minHeight: 56 },
-  retryButton: { fontWeight: "600", paddingHorizontal: 12, paddingVertical: 14 },
-  empty: { gap: space.md, paddingVertical: space.x4, alignItems: "center" },
-  emptyIcon: { width: 64, height: 64, borderRadius: 32, alignItems: "center", justifyContent: "center", marginBottom: space.xs },
+  retry: { gap: space.md, paddingVertical: space.xxl, alignItems: "center" },
+  empty: { gap: space.md, paddingVertical: space.x4, alignItems: "center", alignSelf: "center", width: "100%", maxWidth: 320 },
   emptyActions: { alignSelf: "stretch", gap: space.sm, marginTop: space.sm },
   banner: { flexDirection: "row", alignItems: "center", gap: 10, borderRadius: radius.lg, padding: 14, minHeight: 56 },
 });

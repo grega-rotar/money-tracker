@@ -9,30 +9,32 @@ import { Chips } from "../../components/Chips";
 import { MerchantAvatar } from "../../components/MerchantAvatar";
 import { FadeIn, PressableScale } from "../../components/motion";
 import { useToast } from "../../components/Toast";
-import { Card, Heading, ListGroup, Screen, SectionLabel } from "../../components/ui";
+import { AiMark } from "../../components/brand/AiMark";
+import { Card, Heading, ListGroup, Screen, SectionLabel, ThemedSwitch, type IconOrArt } from "../../components/ui";
+import type { IoniconName } from "../../lib/category-style";
 import { api } from "../../lib/api";
 import { authClient } from "../../lib/auth-client";
-import type { IoniconName } from "../../lib/category-style";
+import { setPref, usePrefs } from "../../lib/prefs";
 import { useAiStatus } from "../../lib/queries";
 import { useColors } from "../../lib/theme";
 import { radius, type } from "../../lib/tokens";
 
-function SettingRow({
+export function SettingRow({
   icon,
+  art,
   label,
   value,
   onPress,
   tone = "default",
-}: {
-  icon: IoniconName;
+}: IconOrArt & {
   label: string;
   value?: string;
   onPress: () => void;
   tone?: "default" | "danger" | "ai";
 }) {
   const c = useColors();
-  const ink = tone === "danger" ? c.danger : tone === "ai" ? c.ai : c.text;
-  const tile = tone === "danger" ? c.dangerSoft : tone === "ai" ? c.aiSoft : c.surface2;
+  const ink = tone === "danger" ? c.danger : tone === "ai" ? c.ai : c.primary;
+  const tile = tone === "danger" ? c.dangerSoft : tone === "ai" ? c.aiSoft : c.primarySoft;
   return (
     <PressableScale
       accessibilityRole="button"
@@ -41,13 +43,37 @@ function SettingRow({
       scaleTo={0.99}
       style={({ pressed }) => [styles.row, { backgroundColor: pressed ? c.surface3 : "transparent" }]}
     >
-      <View style={[styles.iconTile, { backgroundColor: tile }]}>
-        <Ionicons name={icon} size={18} color={ink} />
+      <View testID="setting-icon-tile" style={[styles.iconTile, { backgroundColor: tile }]}>
+        {art ?? <Ionicons name={icon!} size={18} color={ink} />}
       </View>
       <Text style={[type.body, { color: tone === "danger" ? c.danger : c.text, flex: 1, fontWeight: "500" }]}>{label}</Text>
       {value ? <Text style={[type.callout, { color: c.muted }]}>{value}</Text> : null}
       {tone === "danger" ? null : <Ionicons name="chevron-forward" size={16} color={c.muted} />}
     </PressableScale>
+  );
+}
+
+/** A settings row whose control is a switch (Motion and haptics). */
+export function SwitchRow({
+  icon,
+  label,
+  value,
+  onValueChange,
+}: {
+  icon: IoniconName;
+  label: string;
+  value: boolean;
+  onValueChange: (value: boolean) => void;
+}) {
+  const c = useColors();
+  return (
+    <View style={styles.row}>
+      <View testID="setting-icon-tile" style={[styles.iconTile, { backgroundColor: c.primarySoft }]}>
+        <Ionicons name={icon} size={18} color={c.primary} />
+      </View>
+      <Text style={[type.body, { color: c.text, flex: 1, fontWeight: "500" }]}>{label}</Text>
+      <ThemedSwitch accessibilityLabel={label} value={value} onValueChange={onValueChange} />
+    </View>
   );
 }
 
@@ -58,6 +84,7 @@ export default function SettingsScreen() {
   const toast = useToast();
   const ai = useAiStatus();
   const [picking, setPicking] = useState(false);
+  const prefs = usePrefs();
   const me = useQuery({
     queryKey: ["me"],
     queryFn: () => api<{ email: string; baseCurrency: string }>("/me"),
@@ -81,7 +108,7 @@ export default function SettingsScreen() {
   }
 
   const email = session?.user.email;
-  const ROW_INSET = 60;
+  const ROW_INSET = 64;
 
   return (
     <Screen>
@@ -97,6 +124,12 @@ export default function SettingsScreen() {
         </FadeIn>
       ) : null}
 
+      <SectionLabel>Motion and haptics</SectionLabel>
+      <ListGroup inset={ROW_INSET}>
+        <SwitchRow icon="phone-portrait-outline" label="Haptics" value={prefs.haptics} onValueChange={(v) => setPref("haptics", v)} />
+        <SwitchRow icon="speedometer-outline" label="Reduce motion" value={prefs.reduceMotion} onValueChange={(v) => setPref("reduceMotion", v)} />
+      </ListGroup>
+
       <SectionLabel>Money</SectionLabel>
       <ListGroup inset={ROW_INSET}>
         {me.data ? (
@@ -108,7 +141,7 @@ export default function SettingsScreen() {
 
       <SectionLabel>Import and banks</SectionLabel>
       <ListGroup inset={ROW_INSET}>
-        {ai.available ? <SettingRow icon="sparkles" tone="ai" label="Smart import" onPress={() => router.push("/smart-import")} /> : null}
+        {ai.available ? <SettingRow art={<AiMark size={20} decorative />} tone="ai" label="Smart import" onPress={() => router.push("/smart-import")} /> : null}
         <SettingRow icon="document-text-outline" label="Import Revolut CSV" onPress={() => router.push("/import")} />
         <SettingRow icon="business-outline" label="Banks" onPress={() => router.push("/settings/banks")} />
       </ListGroup>
@@ -147,7 +180,7 @@ export default function SettingsScreen() {
 }
 
 const styles = StyleSheet.create({
-  row: { flexDirection: "row", alignItems: "center", gap: 12, minHeight: 56, paddingHorizontal: 16 },
-  iconTile: { width: 32, height: 32, borderRadius: radius.sm + 2, alignItems: "center", justifyContent: "center" },
+  row: { flexDirection: "row", alignItems: "center", gap: 12, minHeight: 64, paddingHorizontal: 16 },
+  iconTile: { width: 36, height: 36, borderRadius: radius.sm, alignItems: "center", justifyContent: "center" },
   profile: { flexDirection: "row", alignItems: "center", gap: 14, padding: 16 },
 });

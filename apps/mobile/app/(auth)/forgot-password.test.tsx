@@ -32,6 +32,7 @@ describe("Forgot password", () => {
       await fireEvent.changeText(screen.getByLabelText("Email"), email);
       await fireEvent.press(screen.getByRole("button", { name: "Send reset link" }));
       expect(await screen.findByText(SENT)).toBeOnTheScreen();
+      expect(screen.getByTestId("clink-cheer", { includeHiddenElements: true }).props.style).toEqual(expect.arrayContaining([{ width: 120, height: 120 }]));
       expect(calls.find((c) => c.path === "/api/auth/request-password-reset")?.body).toMatchObject({ email });
       await view.unmount();
     }
@@ -59,11 +60,28 @@ describe("Reset password", () => {
     await fireEvent.changeText(screen.getByLabelText("Confirm password"), "new-horse-battery-7");
     await fireEvent.press(screen.getByRole("button", { name: "Change password" }));
     expect(await screen.findByText("Password changed")).toBeOnTheScreen();
+    expect(screen.getByText("You can now log in with your new password.")).toBeOnTheScreen();
+    expect(screen.getByTestId("clink-cheer", { includeHiddenElements: true }).props.style).toEqual(expect.arrayContaining([{ width: 120, height: 120 }]));
     expect(calls.find((c) => c.path === "/api/auth/reset-password")?.body).toEqual({
       newPassword: "new-horse-battery-7",
       token: "reset-token-123",
     });
     // The server ends every session on reset; the app signs out too so Log in is reachable.
     expect(calls.some((c) => c.path === "/api/auth/sign-out")).toBe(true);
+  });
+});
+
+describe("Forgot password layout (UI-014)", () => {
+  it("uses the auth layout and fires the error haptic on an invalid email", async () => {
+    const calls = mockFetch({});
+    const Haptics = jest.requireMock("expo-haptics");
+    jest.mocked(Haptics.notificationAsync).mockClear();
+    await render(<ForgotPasswordScreen />);
+    expect(screen.getByTestId("app-logo")).toBeOnTheScreen();
+    expect(screen.getByRole("header", { name: "Reset your password" })).toBeOnTheScreen();
+    await fireEvent.press(screen.getByRole("button", { name: "Send reset link" }));
+    expect(await screen.findByText("Enter a valid email address")).toBeOnTheScreen();
+    expect(Haptics.notificationAsync).toHaveBeenCalledWith("error");
+    expect(calls).toHaveLength(0);
   });
 });

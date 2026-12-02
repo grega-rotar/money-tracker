@@ -17,7 +17,7 @@ export function SegmentedControl<T extends string>({
   onChange: (v: T) => void;
   label: string;
 }) {
-  const { colors: c, scheme, elevation } = useTheme();
+  const { colors: c, scheme } = useTheme();
   const motion = useMotionEnabled();
   const [width, setWidth] = useState(0);
   const index = Math.max(0, options.findIndex((o) => o.value === value));
@@ -36,7 +36,7 @@ export function SegmentedControl<T extends string>({
     >
       {seg ? (
         <Animated.View
-          style={[styles.thumb, { width: seg, backgroundColor: scheme === "dark" ? c.surface3 : c.surface }, elevation(1), thumb]}
+          style={[styles.thumb, { width: seg, backgroundColor: scheme === "dark" ? c.surface3 : c.surface, borderWidth: 2, borderColor: c.outline }, thumb]}
         />
       ) : null}
       {options.map((o) => {

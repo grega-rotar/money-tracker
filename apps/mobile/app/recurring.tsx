@@ -38,14 +38,14 @@ export default function RecurringScreen() {
   });
 
   return (
-    <Screen safeTop={false}>
+    <Screen safeTop={false} divider>
       <Heading>Recurring payments</Heading>
       {recurring.isPending ? (
         <SkeletonRows count={3} />
       ) : recurring.isError ? (
         <InlineRetry what="recurring payments" onRetry={() => recurring.refetch()} />
       ) : recurring.data.items.length === 0 ? (
-        <EmptyState icon="repeat" message="No recurring payments found yet" hint="Payments that repeat each month show up here." />
+        <EmptyState message="No recurring payments found yet" hint="Payments that repeat each month show up here." />
       ) : (
         <>
           <FadeIn style={styles.hero}>

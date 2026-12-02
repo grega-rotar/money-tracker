@@ -88,8 +88,8 @@ export default function EditTransactionScreen() {
       if (v.description !== t.description) body.description = v.description;
     }
     return update.mutateAsync(body).then(
-      () => undefined,
-      () => undefined,
+      () => true,
+      () => false,
     );
   }
 

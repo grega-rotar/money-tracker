@@ -16,10 +16,10 @@ export interface SeededEnv {
 }
 
 /** Fresh database with the PRD §12 dev seed, and an app instance on top. */
-export async function startSeeded(opts: { bank?: BankProvider; ai?: AiDeps } = {}): Promise<SeededEnv> {
+export async function startSeeded(opts: { bank?: BankProvider; ai?: AiDeps; now?: () => Date } = {}): Promise<SeededEnv> {
   const t = await startTestDb();
   const seeded = await seedDatabase(t.db);
-  const { app, outbox } = createTestApp(t.db, { bank: opts.bank, ai: opts.ai });
+  const { app, outbox } = createTestApp(t.db, { bank: opts.bank, ai: opts.ai, now: opts.now });
   const cookies = new Map<string, string>();
   return {
     t,

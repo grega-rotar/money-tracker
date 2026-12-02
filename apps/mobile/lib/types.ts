@@ -161,3 +161,13 @@ export interface AskAnswer {
   answer: string;
   categories: { id: string; name: string; color: string }[];
 }
+
+/** `GET /api/streak` */
+export interface Streak {
+  current: number;
+  todayLogged: boolean;
+  /** Local "YYYY-MM-DD" */
+  today: string;
+  /** The last 7 local days, oldest first, ending today. */
+  days: { date: string; logged: boolean }[];
+}

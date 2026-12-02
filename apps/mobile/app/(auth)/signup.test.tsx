@@ -1,4 +1,5 @@
 import { fireEvent, render, screen } from "@testing-library/react-native";
+import * as Haptics from "expo-haptics";
 import { authErrorMessage } from "../../lib/auth-errors";
 import { mockFetch } from "../../test/mock-fetch";
 import SignupScreen from "./signup";
@@ -18,8 +19,12 @@ describe("Sign up form", () => {
   it("shows an inline error for an empty email and makes no network request", async () => {
     const calls = mockFetch({});
     await render(<SignupScreen />);
+    jest.mocked(Haptics.notificationAsync).mockClear();
     await fillAndSubmit("", "correct-horse-9");
     expect(await screen.findByText("Enter a valid email address")).toBeOnTheScreen();
+    expect(Haptics.notificationAsync).toHaveBeenCalledWith(Haptics.NotificationFeedbackType.Error);
+    expect(screen.getByRole("header", { name: "Create your account" })).toBeOnTheScreen();
+    expect(screen.getByTestId("app-logo")).toBeOnTheScreen();
     expect(calls.filter((c) => c.path.includes("/sign-up"))).toHaveLength(0);
   });
 
@@ -39,9 +44,11 @@ describe("Sign up form", () => {
         body: { code: "USER_ALREADY_EXISTS_USE_ANOTHER_EMAIL", message: "User already exists. Use another email." },
       },
     });
+    jest.mocked(Haptics.notificationAsync).mockClear();
     await render(<SignupScreen />);
     await fillAndSubmit("ana@example.test", "correct-horse-9");
     expect(await screen.findByText("Email already registered")).toBeOnTheScreen();
+    expect(Haptics.notificationAsync).toHaveBeenCalledWith(Haptics.NotificationFeedbackType.Error);
   });
 
   it("maps 429 to the rate-limit message", async () => {
@@ -59,6 +66,7 @@ describe("Sign up form", () => {
     await fillAndSubmit("new@example.test", "correct-horse-9");
     expect(await screen.findByText("Check your email")).toBeOnTheScreen();
     expect(screen.getByText("We sent a link to new@example.test")).toBeOnTheScreen();
+    expect(screen.getByTestId("clink-cheer", { includeHiddenElements: true }).props.style).toEqual(expect.arrayContaining([{ width: 120, height: 120 }]));
     expect(calls.find((c) => c.path === "/api/auth/sign-up/email")?.body).toMatchObject({
       email: "new@example.test",
       password: "correct-horse-9",
