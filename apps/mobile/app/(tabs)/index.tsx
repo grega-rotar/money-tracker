@@ -4,6 +4,7 @@ import { useQuery } from "@tanstack/react-query";
 import { router, useLocalSearchParams } from "expo-router";
 import { StyleSheet, Text, View } from "react-native";
 import { BalanceHeader, spendDelta, StatPill } from "../../components/BalanceHeader";
+import { Logo } from "../../components/brand/Logo";
 import { CategoryChart } from "../../components/CategoryChart";
 import { InsightsCard } from "../../components/insights/InsightsCard";
 import { MonthSwitcher } from "../../components/MonthSwitcher";
@@ -15,7 +16,7 @@ import { api } from "../../lib/api";
 import type { IoniconName } from "../../lib/category-style";
 import { useAiStatus, useBankConnections, useCategories } from "../../lib/queries";
 import { useColors } from "../../lib/theme";
-import { type } from "../../lib/tokens";
+import { space, type } from "../../lib/tokens";
 import type { Summary } from "../../lib/types";
 
 function greeting(): string {
@@ -72,6 +73,7 @@ export default function HomeScreen() {
   return (
     <Screen>
       <View style={styles.topBar}>
+        <Logo size={28} variant="mark" decorative />
         <Text style={[type.callout, { color: c.muted, flex: 1 }]}>{greeting()}</Text>
         {ai.available ? <IconButton icon="sparkles" iconColor={c.ai} accessibilityLabel="Insights" onPress={insights} /> : null}
       </View>
@@ -172,7 +174,7 @@ export default function HomeScreen() {
 }
 
 const styles = StyleSheet.create({
-  topBar: { flexDirection: "row", alignItems: "center", minHeight: 44, paddingHorizontal: 4, marginBottom: -12 },
+  topBar: { flexDirection: "row", alignItems: "center", gap: space.sm, minHeight: 44, paddingHorizontal: 4, marginBottom: -12 },
   pills: { flexDirection: "row", gap: 8, flexWrap: "wrap", marginTop: 4 },
   actions: { flexDirection: "row", justifyContent: "space-around", gap: 8 },
   action: { alignItems: "center", gap: 8, minWidth: 72, paddingVertical: 4 },

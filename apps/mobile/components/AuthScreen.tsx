@@ -1,21 +1,10 @@
 import { useState, type ReactNode } from "react";
 import { ScrollView, StyleSheet, View, type TextInputProps } from "react-native";
 import { useColors } from "../lib/theme";
-import { radius, space } from "../lib/tokens";
+import { space } from "../lib/tokens";
+import { Logo } from "./brand/Logo";
 import { FadeIn } from "./motion";
 import { IconButton, TextField, useGutter, useInsets } from "./ui";
-
-/** An abstract app mark: two stacked bars in the primary colour. No third-party logo. */
-export function AppMark({ size = 64 }: { size?: number }) {
-  const c = useColors();
-  return (
-    <View accessible={false} style={[styles.mark, { width: size, height: size, borderRadius: size * 0.3, backgroundColor: c.primary }]}>
-      <View style={{ width: size * 0.5, height: size * 0.12, borderRadius: size, backgroundColor: c.onPrimary, opacity: 0.55 }} />
-      <View style={{ width: size * 0.5, height: size * 0.12, borderRadius: size, backgroundColor: c.onPrimary, marginTop: size * 0.08 }} />
-      <View style={{ width: size * 0.28, height: size * 0.12, borderRadius: size, backgroundColor: c.onPrimary, marginTop: size * 0.08, alignSelf: "flex-start", marginLeft: size * 0.25 }} />
-    </View>
-  );
-}
 
 /** Sign-in family layout: vertically centred, 420 wide, mark on top. */
 export function AuthScreen({ children, top }: { children: ReactNode; top?: ReactNode }) {
@@ -29,7 +18,7 @@ export function AuthScreen({ children, top }: { children: ReactNode; top?: React
       keyboardShouldPersistTaps="handled"
     >
       <View style={styles.inner}>
-        <FadeIn>{top ?? <AppMark />}</FadeIn>
+        <FadeIn>{top ?? <Logo size={72} />}</FadeIn>
         <FadeIn delay={60} style={{ gap: space.lg }}>
           {children}
         </FadeIn>
@@ -64,5 +53,4 @@ export function PasswordField({ label, error, ...props }: TextInputProps & { lab
 const styles = StyleSheet.create({
   content: { flexGrow: 1, justifyContent: "center" },
   inner: { width: "100%", maxWidth: 420, alignSelf: "center", gap: space.xxl },
-  mark: { alignItems: "center", justifyContent: "center", borderRadius: radius.lg },
 });

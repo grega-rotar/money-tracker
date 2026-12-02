@@ -50,6 +50,21 @@ describe("Home tab", () => {
     expect(screen.getByText("Net +€1,299.70")).toBeOnTheScreen();
   });
 
+  it("shows the decorative logo mark left of the greeting", async () => {
+    mockFetch({ "GET /api/summary": { status: 200, body: NOVEMBER } });
+    await renderWithClient(<HomeScreen />);
+    await screen.findByText("Spent €1,200.30");
+    const logo = screen.getByTestId("app-logo", { includeHiddenElements: true });
+    expect(logo.props.style).toMatchObject({ width: 28, height: 28 });
+    expect(logo.props.accessible).toBe(false);
+    expect(logo.props.importantForAccessibility).toBe("no-hide-descendants");
+    expect(screen.queryByTestId("logo-bg", { includeHiddenElements: true })).toBeNull();
+    expect(screen.queryByLabelText("Money Tracker")).toBeNull();
+    const greeting = screen.getByText(/^Good (morning|afternoon|evening)$/);
+    const bar = logo.parent!;
+    expect(bar.children.indexOf(logo)).toBeLessThan(bar.children.indexOf(greeting));
+  });
+
   it("tags the spent total text node home-spent", async () => {
     mockFetch({ "GET /api/summary": { status: 200, body: NOVEMBER } });
     await renderWithClient(<HomeScreen />);
