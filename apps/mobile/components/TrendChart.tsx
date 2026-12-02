@@ -61,8 +61,8 @@ export function TrendChart({
         </View>
       </View>
       <View style={styles.plot}>
-        <View style={[styles.grid, { top: 0, backgroundColor: c.border }]} />
-        <View style={[styles.grid, { top: HEIGHT / 2, backgroundColor: c.border }]} />
+        <View style={[styles.grid, { top: 0, backgroundColor: c.outline }]} />
+        <View style={[styles.grid, { top: HEIGHT / 2, backgroundColor: c.outline }]} />
         {trend.map((t, i) => {
           const active = !selected || t.month === selected;
           return (

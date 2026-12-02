@@ -50,6 +50,13 @@ describe("Home tab", () => {
     expect(screen.getByText("Net +€1,299.70")).toBeOnTheScreen();
   });
 
+  it("tags the spent total text node home-spent", async () => {
+    mockFetch({ "GET /api/summary": { status: 200, body: NOVEMBER } });
+    await renderWithClient(<HomeScreen />);
+    await screen.findByText("Spent €1,200.30");
+    expect(screen.getByTestId("home-spent")).toHaveTextContent("Spent €1,200.30");
+  });
+
   it("draws 7 category segments with the legend in byCategory order", async () => {
     mockFetch({ "GET /api/summary": { status: 200, body: NOVEMBER } });
     await renderWithClient(<HomeScreen />);

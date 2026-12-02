@@ -33,3 +33,9 @@ Full-build run on branch `v1-build`. One line per story in build order. A new se
 - PRD §12 happy path as Ana (web): Home `Spent €1,200.30` → Groceries 6 rows → add Coffee → 21 rows → Budgets `Eating out €20.50 over` → log out. PASS, zero console errors.
 - PRD §12 import path: new user, sign up, confirm via Mailpit, import fixture → `6 imported · 0 duplicates · 2 skipped (pending or reverted)` → Home `Spent €162.59`. PASS.
 - `docker compose up -d --build` in `deploy/` with a `deploy/.env`: health 200, web app served, deep links served.
+
+## v2 UI (prd-playful-redesign)
+
+Tracked in detail in `tasks/progress-playful-redesign.md`.
+
+- UI-001: DONE. Tabular-nums measurement on web: `1111` = 102.00 px, `8888` = 102.00 px (Nunito_900Black, 44 px) → equal, amounts use Nunito.

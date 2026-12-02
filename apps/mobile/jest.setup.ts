@@ -19,6 +19,9 @@ jest.mock("expo-linking", () => ({
 
 // Reanimated: animations resolve to their end state (see test/reanimated-mock.ts).
 jest.mock("react-native-reanimated", () => jest.requireActual("./test/reanimated-mock"));
+// expo-router/testing-library re-mocks Reanimated with `react-native-reanimated/mock`, which
+// throws under Jest; point that at the same stand-in.
+jest.mock("react-native-reanimated/mock", () => jest.requireActual("./test/reanimated-mock"));
 
 // Haptics are a native-only nicety; no-ops under Jest.
 jest.mock("expo-haptics", () => ({
@@ -27,4 +30,18 @@ jest.mock("expo-haptics", () => ({
   notificationAsync: jest.fn(async () => undefined),
   ImpactFeedbackStyle: { Light: "light", Medium: "medium", Heavy: "heavy" },
   NotificationFeedbackType: { Success: "success", Warning: "warning", Error: "error" },
+}));
+
+// Fonts are "loaded" at once under Jest; tests can override `useFonts` per case.
+jest.mock("expo-font", () => ({
+  useFonts: jest.fn(() => [true, null]),
+  loadAsync: jest.fn(async () => undefined),
+  isLoaded: jest.fn(() => true),
+}));
+
+// The native splash screen: no-ops under Jest.
+jest.mock("expo-splash-screen", () => ({
+  preventAutoHideAsync: jest.fn(async () => true),
+  hideAsync: jest.fn(async () => true),
+  setOptions: jest.fn(),
 }));

@@ -50,7 +50,7 @@ export function DropZone({ onPress, onDrop }: { onPress: () => void; onDrop: (f:
         scaleTo={0.98}
         style={[
           styles.zone,
-          { borderColor: dragging ? c.primary : c.border, backgroundColor: dragging ? c.primarySoft : c.surface },
+          { borderColor: dragging ? c.primary : c.outline, backgroundColor: dragging ? c.primarySoft : c.surface },
         ]}
       >
         <View style={[styles.icon, { backgroundColor: c.primarySoft }]}>

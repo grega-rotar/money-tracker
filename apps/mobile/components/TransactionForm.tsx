@@ -165,8 +165,8 @@ export function TransactionForm({
               value={expense}
               onValueChange={setExpense}
               trackColor={{ true: c.primary, false: c.income }}
-              thumbColor="#FFFFFF"
-              {...(Platform.OS === "web" ? ({ activeThumbColor: "#FFFFFF" } as object) : {})}
+              thumbColor={c.onPrimary}
+              {...(Platform.OS === "web" ? ({ activeThumbColor: c.onPrimary } as object) : {})}
             />
           </View>
           <TextField

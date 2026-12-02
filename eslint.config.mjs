@@ -19,6 +19,17 @@ export default [
     files: ["apps/mobile/**/*.{ts,tsx}"],
     languageOptions: { globals: { ...globals.jest } },
   },
+  // Design rule (PRD playful redesign FR-1): colours come from lib/theme.ts tokens only.
+  {
+    files: ["apps/mobile/{app,components,lib}/**/*.{ts,tsx}"],
+    ignores: ["**/*.test.{ts,tsx}", "apps/mobile/components/brand/**", "apps/mobile/lib/theme.ts"],
+    rules: {
+      "no-restricted-syntax": [
+        "error",
+        { selector: "Literal[value=/^#[0-9a-fA-F]{3,8}$/]", message: "Use a colour token from lib/theme.ts" },
+      ],
+    },
+  },
   // API and shared core: strict TypeScript rules.
   ...tseslint.configs.recommended.map((c) => ({
     ...c,

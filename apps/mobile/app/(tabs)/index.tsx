@@ -112,6 +112,7 @@ export default function HomeScreen() {
           <FadeIn>
             <BalanceHeader
               overline={formatMonth(month)}
+              testID="home-spent"
               label="Spent"
               value={data.spent}
               currency={data.currency}

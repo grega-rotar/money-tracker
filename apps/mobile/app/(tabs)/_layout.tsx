@@ -42,7 +42,7 @@ export default function TabsLayout() {
         tabBarLabelStyle: { fontSize: 11, fontWeight: "600", marginTop: 2 },
         tabBarStyle: {
           backgroundColor: c.surface,
-          borderTopColor: c.border,
+          borderTopColor: c.outline,
           borderTopWidth: scheme === "dark" ? 0 : StyleSheet.hairlineWidth,
           height: 72 + insets.bottom,
           paddingTop: 8,

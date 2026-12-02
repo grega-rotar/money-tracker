@@ -241,7 +241,7 @@ export function Button({
     primary: { bg: c.primary, fg: c.onPrimary },
     secondary: { bg: c.surface2, fg: c.text },
     danger: { bg: c.dangerSoft, fg: c.danger },
-    dangerSolid: { bg: c.danger, fg: "#FFFFFF" },
+    dangerSolid: { bg: c.dangerSolid, fg: c.onDanger },
     ghost: { bg: "transparent", fg: c.primary },
   };
   const { bg, fg } = palette[variant];
@@ -372,7 +372,7 @@ export function ListGroup({ children, inset = 68, testID, style }: { children: R
     <View testID={testID} style={[styles.listGroup, { backgroundColor: c.surface }, elevation(1), style]}>
       {items.map((child, i) => (
         <View key={isValidElement(child) && child.key != null ? child.key : i}>
-          {i > 0 ? <View style={[styles.hairline, { marginLeft: inset, backgroundColor: c.border }]} /> : null}
+          {i > 0 ? <View style={[styles.hairline, { marginLeft: inset, backgroundColor: c.outline }]} /> : null}
           {child}
         </View>
       ))}

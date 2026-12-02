@@ -101,7 +101,7 @@ function Analysing({ fileName, fileType, onCancel }: { fileName: string; fileTyp
                 <Ionicons name="checkmark-circle" size={22} color={c.income} />
               </Animated.View>
             ) : (
-              <Ionicons name="ellipse-outline" size={22} color={i === done ? c.ai : c.border} />
+              <Ionicons name="ellipse-outline" size={22} color={i === done ? c.ai : c.outline} />
             )}
             <Text style={[type.body, { color: i <= done ? c.text : c.muted, fontWeight: i === done ? "600" : "400" }]}>{label}</Text>
           </View>

@@ -1,5 +1,8 @@
+import { act } from "@testing-library/react-native";
+import * as Font from "expo-font";
 import { renderRouter, screen } from "expo-router/testing-library";
 import * as SecureStore from "expo-secure-store";
+import * as SplashScreen from "expo-splash-screen";
 import AuthLayout from "./(auth)/_layout";
 import LoginScreen from "./(auth)/login";
 import TabsLayout from "./(tabs)/_layout";
@@ -52,5 +55,64 @@ describe("app root", () => {
     );
 
     expect(await screen.findByText("Choose a new password")).toBeOnTheScreen();
+  });
+});
+
+describe("fonts and splash", () => {
+  const routes = {
+    _layout: RootLayout,
+    "(auth)/_layout": AuthLayout,
+    "(auth)/login": LoginScreen,
+    "(tabs)/_layout": TabsLayout,
+    "(tabs)/index": HomeScreen,
+  };
+  const useFonts = Font.useFonts as jest.Mock;
+
+  afterEach(() => {
+    useFonts.mockImplementation(() => [true, null]);
+    jest.useRealTimers();
+  });
+
+  it("holds the splash at module load and loads the four Nunito weights", async () => {
+    // Called once when `_layout.tsx` was first imported, before any render.
+    expect(SplashScreen.preventAutoHideAsync).toHaveBeenCalled();
+    mockFetch({ "GET /api/auth/get-session": { status: 200, body: null } });
+    await renderRouter(routes, { initialUrl: "/" });
+    expect(Object.keys(useFonts.mock.calls[0]![0]).sort()).toEqual([
+      "Nunito_500Medium",
+      "Nunito_700Bold",
+      "Nunito_800ExtraBold",
+      "Nunito_900Black",
+    ]);
+  });
+
+  it("renders the navigator at once when the fonts are loaded", async () => {
+    mockFetch({ "GET /api/auth/get-session": { status: 200, body: null } });
+    await renderRouter(routes, { initialUrl: "/" });
+    expect(await screen.findByText("Log in to Money Tracker")).toBeOnTheScreen();
+    expect(SplashScreen.hideAsync).toHaveBeenCalled();
+  });
+
+  it("waits up to 3000 ms for fonts, then falls back to the system font", async () => {
+    jest.useFakeTimers();
+    useFonts.mockImplementation(() => [false, null]);
+    (SplashScreen.hideAsync as jest.Mock).mockClear();
+    mockFetch({ "GET /api/auth/get-session": { status: 200, body: null } });
+    await renderRouter(routes, { initialUrl: "/" });
+
+    await act(async () => {
+      jest.advanceTimersByTime(2999);
+    });
+    expect(screen.queryByTestId("root-navigator-pending")).toBeOnTheScreen();
+    expect(screen.queryByText("Log in to Money Tracker")).not.toBeOnTheScreen();
+    expect(SplashScreen.hideAsync).not.toHaveBeenCalled();
+
+    await act(async () => {
+      jest.advanceTimersByTime(1);
+    });
+    expect(screen.queryByTestId("root-navigator-pending")).not.toBeOnTheScreen();
+    expect(SplashScreen.hideAsync).toHaveBeenCalled();
+    jest.useRealTimers();
+    expect(await screen.findByText("Log in to Money Tracker")).toBeOnTheScreen();
   });
 });
