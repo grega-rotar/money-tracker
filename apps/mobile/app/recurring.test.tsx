@@ -30,5 +30,6 @@ describe("Recurring screen", () => {
     mockFetch({ "GET /api/recurring": { status: 200, body: { currency: "EUR", monthlyTotal: 0, items: [] } } });
     await renderWithClient(<RecurringScreen />);
     expect(await screen.findByText("No recurring payments found yet")).toBeOnTheScreen();
+    expect(screen.getByTestId("clink-sleepy", { includeHiddenElements: true })).toBeTruthy();
   });
 });

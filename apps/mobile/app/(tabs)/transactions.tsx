@@ -172,10 +172,10 @@ export default function TransactionsScreen() {
       ) : query.isError ? (
         <InlineRetry what="transactions" onRetry={() => query.refetch()} />
       ) : items.length === 0 && q ? (
-        <EmptyState icon="search" message={`No transactions match "${q}"`} action="Clear search" onAction={clearSearch} />
+        <EmptyState size={120} message={`No transactions match "${q}"`} action="Clear search" onAction={clearSearch} />
       ) : items.length === 0 && filtered ? (
         <EmptyState
-          icon="funnel-outline"
+          size={120}
           message="No transactions match these filters"
           action="Clear filters"
           onAction={() => router.setParams({ category: undefined, account: undefined })}

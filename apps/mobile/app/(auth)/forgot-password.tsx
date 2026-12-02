@@ -1,7 +1,7 @@
 import { router } from "expo-router";
 import { useState } from "react";
 import { AuthScreen } from "../../components/AuthScreen";
-import { SuccessCheck } from "../../components/motion";
+import { Clink } from "../../components/brand/Clink";
 import { Body, Button, Heading, LinkText, TextField } from "../../components/ui";
 import { authClient } from "../../lib/auth-client";
 import { appUrl } from "../../lib/links";
@@ -30,7 +30,7 @@ export default function ForgotPasswordScreen() {
   }
 
   return (
-    <AuthScreen top={sent ? <SuccessCheck /> : undefined}>
+    <AuthScreen top={sent ? <Clink mood="cheer" size={120} /> : undefined}>
       <Heading>Reset your password</Heading>
       {sent ? (
         <Body>{RESET_SENT}</Body>

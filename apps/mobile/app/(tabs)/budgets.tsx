@@ -86,7 +86,6 @@ export default function BudgetsScreen() {
         <InlineRetry what="budgets" onRetry={() => budgets.refetch()} />
       ) : items.length === 0 ? (
         <EmptyState
-          icon="pie-chart-outline"
           message="No budgets yet"
           hint="Pick a category and how much you want to spend on it each month."
           action="Set a budget"

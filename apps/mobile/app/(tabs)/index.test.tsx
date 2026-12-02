@@ -125,6 +125,14 @@ describe("Home tab", () => {
     expect(screen.getByRole("button", { name: "Add transaction" })).toBeOnTheScreen();
     expect(screen.queryAllByTestId("category-segment")).toHaveLength(0);
     expect(screen.queryAllByTestId("trend-month")).toHaveLength(0);
+    expect(screen.getByTestId("clink-sleepy", { includeHiddenElements: true })).toBeTruthy();
+  });
+
+  it("shows Clink oops and Couldn't load the summary. on a load error", async () => {
+    mockFetch({ "GET /api/summary": { status: 500, body: { error: "boom" } } });
+    await renderWithClient(<HomeScreen />);
+    expect(await screen.findByText("Couldn't load the summary.")).toBeOnTheScreen();
+    expect(screen.getByTestId("clink-oops", { includeHiddenElements: true })).toBeTruthy();
   });
 
   it("tells a brand-new user there are no transactions yet", async () => {
@@ -134,6 +142,9 @@ describe("Home tab", () => {
     });
     await renderWithClient(<HomeScreen />);
     expect(await screen.findByText("No transactions yet")).toBeOnTheScreen();
+    expect(screen.getByTestId("clink-sleepy", { includeHiddenElements: true })).toBeTruthy();
+    // The empty Home keeps a unique Add transaction button (ui-v2 §1.1).
+    expect(screen.getAllByRole("button", { name: "Add transaction" })).toHaveLength(1);
   });
 
   it("warns about an expired bank connection and links to Banks", async () => {

@@ -32,6 +32,7 @@ describe("Forgot password", () => {
       await fireEvent.changeText(screen.getByLabelText("Email"), email);
       await fireEvent.press(screen.getByRole("button", { name: "Send reset link" }));
       expect(await screen.findByText(SENT)).toBeOnTheScreen();
+      expect(screen.getByTestId("clink-cheer", { includeHiddenElements: true }).props.style).toEqual(expect.arrayContaining([{ width: 120, height: 120 }]));
       expect(calls.find((c) => c.path === "/api/auth/request-password-reset")?.body).toMatchObject({ email });
       await view.unmount();
     }
@@ -59,6 +60,8 @@ describe("Reset password", () => {
     await fireEvent.changeText(screen.getByLabelText("Confirm password"), "new-horse-battery-7");
     await fireEvent.press(screen.getByRole("button", { name: "Change password" }));
     expect(await screen.findByText("Password changed")).toBeOnTheScreen();
+    expect(screen.getByText("You can now log in with your new password.")).toBeOnTheScreen();
+    expect(screen.getByTestId("clink-cheer", { includeHiddenElements: true }).props.style).toEqual(expect.arrayContaining([{ width: 120, height: 120 }]));
     expect(calls.find((c) => c.path === "/api/auth/reset-password")?.body).toEqual({
       newPassword: "new-horse-battery-7",
       token: "reset-token-123",

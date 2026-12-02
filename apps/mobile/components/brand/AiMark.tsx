@@ -42,7 +42,7 @@ const AnimatedRect = Animated.createAnimatedComponent(Rect);
 
 // Animated SVG transforms: web takes a `transform` attribute, native takes RNSVG's `matrix` prop.
 const WEB = Platform.OS === "web";
-function scaleTranslate(sx: number, sy: number, tx: number, ty: number): { transform?: string; matrix?: number[] } {
+export function scaleTranslate(sx: number, sy: number, tx: number, ty: number): { transform?: string; matrix?: number[] } {
   "worklet";
   return WEB ? { transform: `matrix(${sx} 0 0 ${sy} ${tx} ${ty})` } : { matrix: [sx, 0, 0, sy, tx, ty] };
 }

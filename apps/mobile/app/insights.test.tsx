@@ -179,6 +179,14 @@ describe("Insights screen", () => {
     await renderWithClient(<InsightsScreen />);
     await screen.findByText("Insights aren't available right now.");
     expect(screen.getByRole("image", { name: "AI" }).props.testID).toBe("ai-mark");
+    expect(screen.queryAllByTestId(/^clink-/, { includeHiddenElements: true })).toHaveLength(0);
+  });
+
+  it("any other load error shows InlineRetry with Clink oops", async () => {
+    routes({ status: 500, body: { error: "boom" } });
+    await renderWithClient(<InsightsScreen />);
+    expect(await screen.findByText("Couldn't load insights.")).toBeOnTheScreen();
+    expect(screen.getByTestId("clink-oops", { includeHiddenElements: true })).toBeTruthy();
   });
 
   it("an empty month shows the AiMark empty state", async () => {

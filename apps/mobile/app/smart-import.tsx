@@ -10,6 +10,7 @@ import Animated, { ZoomIn } from "react-native-reanimated";
 import { AiConsent } from "../components/ai/AiConsent";
 import { Badge } from "../components/Badge";
 import { AiMark } from "../components/brand/AiMark";
+import { Clink } from "../components/brand/Clink";
 import { BottomSheet } from "../components/BottomSheet";
 import { CategoryGrid } from "../components/CategoryGrid";
 import { DropZone } from "../components/import/DropZone";
@@ -448,7 +449,7 @@ export default function SmartImportScreen() {
   } else if (!ai.available) {
     content = (
       <EmptyState
-        icon="cloud-upload-outline"
+        art={<AiMark size={56} />}
         message="Smart import isn't available right now. You can still import a Revolut CSV."
         action="Import Revolut CSV"
         onAction={() => router.replace("/import")}
@@ -476,11 +477,11 @@ export default function SmartImportScreen() {
     const csv = d.fileType === "csv" || d.fileType === "revolut_csv" || /\.csv$/i.test(d.filename);
     content = (
       <View style={{ gap: 16 }}>
+        <View style={{ alignItems: "center" }}>
+          <Clink mood="oops" size={96} />
+        </View>
         <Card testID="smart-import-failed" style={{ backgroundColor: c.dangerSoft }}>
-          <View style={styles.row}>
-            <Ionicons name="alert-circle" size={22} color={c.danger} />
-            <Text style={[type.headline, { color: c.text, flex: 1 }]}>{"We couldn't read this file."}</Text>
-          </View>
+          <Text style={[type.headline, { color: c.text }]}>{"We couldn't read this file."}</Text>
           {d.error ? <Body>{d.error}</Body> : null}
           <FileChip name={d.filename} fileType={d.fileType} />
         </Card>

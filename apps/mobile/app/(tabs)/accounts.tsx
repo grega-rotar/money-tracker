@@ -31,7 +31,7 @@ export default function AccountsScreen() {
       ) : accounts.isError ? (
         <InlineRetry what="accounts" onRetry={() => accounts.refetch()} />
       ) : list.length === 0 ? (
-        <EmptyState icon="wallet-outline" message="No accounts yet" hint="Add your bank account or a cash wallet." action="Add account" onAction={add} />
+        <EmptyState message="No accounts yet" hint="Add your bank account or a cash wallet." action="Add account" onAction={add} />
       ) : (
         <>
           {oneCurrency ? (

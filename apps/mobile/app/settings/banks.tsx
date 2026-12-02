@@ -100,7 +100,6 @@ export default function BanksScreen() {
         <InlineRetry what="bank connections" onRetry={() => connections.refetch()} />
       ) : visible.length === 0 ? (
         <EmptyState
-          icon="business-outline"
           message="No banks connected"
           hint="Connect your bank and new transactions arrive on their own."
           action="Connect a bank"

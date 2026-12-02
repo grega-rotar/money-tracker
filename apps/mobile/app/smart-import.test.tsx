@@ -104,6 +104,9 @@ describe("Smart import", () => {
     await renderWithClient(<SmartImportScreen />);
     expect(await screen.findByText("Smart import isn't available right now. You can still import a Revolut CSV.")).toBeOnTheScreen();
     expect(screen.queryByRole("button", { name: "Choose a file" })).toBeNull();
+    // AI unavailable: the AiMark at 56, no Clink.
+    expect(screen.getByRole("image", { name: "AI" }).props.style).toMatchObject({ width: 56, height: 56 });
+    expect(screen.queryAllByTestId(/^clink-/, { includeHiddenElements: true })).toHaveLength(0);
     await fireEvent.press(screen.getByRole("button", { name: "Import Revolut CSV" }));
     expect(router.replace).toHaveBeenCalledWith("/import");
   });
@@ -271,6 +274,7 @@ describe("Smart import", () => {
     await fireEvent.press(await screen.findByRole("button", { name: "Choose a file" }));
     expect(await screen.findByText("We couldn't read this file.")).toBeOnTheScreen();
     expect(screen.getByText("We couldn't find any transactions in this file.")).toBeOnTheScreen();
+    expect(screen.getByTestId("clink-oops", { includeHiddenElements: true }).props.style).toEqual(expect.arrayContaining([{ width: 96, height: 96 }]));
     await fireEvent.press(screen.getByRole("button", { name: "Try another file" }));
     expect(await screen.findByTestId("smart-import-pick")).toBeOnTheScreen();
   });

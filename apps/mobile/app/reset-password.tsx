@@ -1,7 +1,7 @@
 import { router, useLocalSearchParams } from "expo-router";
 import { useState } from "react";
 import { AuthScreen, PasswordField } from "../components/AuthScreen";
-import { SuccessCheck } from "../components/motion";
+import { Clink } from "../components/brand/Clink";
 import { Body, Button, ErrorText, Heading, LinkText } from "../components/ui";
 import { authClient } from "../lib/auth-client";
 import { authErrorMessage } from "../lib/auth-errors";
@@ -44,7 +44,7 @@ export default function ResetPasswordScreen() {
 
   if (done) {
     return (
-      <AuthScreen top={<SuccessCheck />}>
+      <AuthScreen top={<Clink mood="cheer" size={120} />}>
         <Heading>Password changed</Heading>
         <Body>You can now log in with your new password.</Body>
         <LinkText align="center" onPress={() => router.replace("/login")}>Go to Log in</LinkText>

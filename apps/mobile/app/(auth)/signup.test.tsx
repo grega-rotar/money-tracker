@@ -59,6 +59,7 @@ describe("Sign up form", () => {
     await fillAndSubmit("new@example.test", "correct-horse-9");
     expect(await screen.findByText("Check your email")).toBeOnTheScreen();
     expect(screen.getByText("We sent a link to new@example.test")).toBeOnTheScreen();
+    expect(screen.getByTestId("clink-cheer", { includeHiddenElements: true }).props.style).toEqual(expect.arrayContaining([{ width: 120, height: 120 }]));
     expect(calls.find((c) => c.path === "/api/auth/sign-up/email")?.body).toMatchObject({
       email: "new@example.test",
       password: "correct-horse-9",

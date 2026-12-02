@@ -2,7 +2,7 @@ import { router } from "expo-router";
 import { useState } from "react";
 import { View } from "react-native";
 import { AuthScreen, PasswordField } from "../../components/AuthScreen";
-import { SuccessCheck } from "../../components/motion";
+import { Clink } from "../../components/brand/Clink";
 import { Body, Button, ErrorText, Heading, LinkText, TextField } from "../../components/ui";
 import { authClient } from "../../lib/auth-client";
 import { authErrorMessage } from "../../lib/auth-errors";
@@ -48,7 +48,7 @@ export default function SignupScreen() {
 
   if (sentTo) {
     return (
-      <AuthScreen top={<SuccessCheck />}>
+      <AuthScreen top={<Clink mood="cheer" size={120} />}>
         <Heading>Check your email</Heading>
         <Body>We sent a link to {sentTo}</Body>
         <Body muted>Open it on this device to confirm your email and log in.</Body>
