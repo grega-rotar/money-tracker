@@ -102,12 +102,12 @@ describe("detectFileType", () => {
     expect(detectFileType(enc("Lidl receipt total 23.40"))).toMatchObject({ type: "text" });
   });
 
-  it("rejects zip/xlsx, HEIC, binary junk, long text and long PDFs", () => {
+  it("rejects zip/xlsx, HEIC and binary junk; accepts long text and long PDFs", () => {
     const unsupported = { ok: false, error: FILE_TYPE_COPY.unsupported };
     expect(detectFileType(new Uint8Array([0x50, 0x4b, 0x03, 0x04, 0, 0]))).toEqual(unsupported);
     expect(detectFileType(enc("\0\0\0\x18ftypheic"))).toEqual(unsupported);
     expect(detectFileType(new Uint8Array([0xc3, 0x28]))).toEqual(unsupported);
-    expect(detectFileType(enc("a,b\n".repeat(70_000)))).toEqual({ ok: false, error: FILE_TYPE_COPY.tooMuchText });
-    expect(detectFileType(enc(`%PDF-1.4 ${"/Type /Page ".repeat(21)}`))).toEqual({ ok: false, error: FILE_TYPE_COPY.tooManyPages });
+    expect(detectFileType(enc("a,b\n".repeat(70_000)))).toMatchObject({ ok: true, type: "csv" });
+    expect(detectFileType(enc(`%PDF-1.4 ${"/Type /Page ".repeat(21)}`))).toEqual({ ok: true, type: "pdf" });
   });
 });

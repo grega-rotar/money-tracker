@@ -210,7 +210,7 @@ describe("AI config", () => {
       fallbackModel: null,
       timeoutMs: 150_000,
       askTimeoutMs: 60_000,
-      maxFileMb: 10,
+      maxFileMb: 100,
       concurrency: 2,
       home: "/tmp/x/money-ai-home",
       limits: { importsPerDay: 20, asksPerDay: 30, refreshesPerDay: 10 },

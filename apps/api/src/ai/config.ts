@@ -34,7 +34,7 @@ export function aiConfigFromEnv(e: NodeJS.ProcessEnv = process.env): AiConfig | 
     fallbackModel: e.AI_FALLBACK_MODEL || null,
     timeoutMs: positiveInt(e, "AI_TIMEOUT_MS", 150_000),
     askTimeoutMs: positiveInt(e, "AI_ASK_TIMEOUT_MS", 60_000),
-    maxFileMb: positiveInt(e, "AI_MAX_FILE_MB", 10),
+    maxFileMb: positiveInt(e, "AI_MAX_FILE_MB", 100),
     concurrency: positiveInt(e, "AI_CONCURRENCY", 2),
     tmpDir,
     home: e.AI_HOME || join(tmpDir, "money-ai-home"),

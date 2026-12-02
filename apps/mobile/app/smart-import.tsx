@@ -107,7 +107,7 @@ function Analysing({ fileName, fileType, onCancel }: { fileName: string; fileTyp
         ))}
       </Card>
       <Text style={[type.caption, { color: c.muted, textAlign: "center" }]}>
-        {slow ? "Still working. This can take up to a minute." : "This can take up to a minute for long statements."}
+        {slow ? "Still working. Long statements are read in parts and can take a few minutes." : "This can take a minute, longer for long statements."}
       </Text>
       <Button title="Cancel" variant="ghost" onPress={onCancel} />
     </View>

@@ -14,6 +14,10 @@ export interface ExtractRequest {
   accounts: { name: string; currency: string }[];
   base: string;
   today: string;
+  /** Set when a long text file is split: this run sees part `part` of `parts`. */
+  part?: { part: number; parts: number };
+  /** Set when a long PDF is split: this run reads only these pages. */
+  pages?: { from: number; to: number };
 }
 
 export interface AiOutcome<T> {
@@ -65,6 +69,8 @@ export function aiExtractor(provider: AiProvider, config: Pick<AiConfig, "model"
         accounts: r.accounts,
         base: r.base,
         today: r.today,
+        part: r.part,
+        pages: r.pages,
       });
       return runValidated(
         provider,

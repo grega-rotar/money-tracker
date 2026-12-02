@@ -9,7 +9,7 @@ const base: SmartImportRow = {
 
 describe("smart import helpers", () => {
   it("checks files by size and type", () => {
-    expect(checkFile({ name: "a.pdf", size: 11 * 1024 * 1024 })).toBe(FILE_TOO_BIG);
+    expect(checkFile({ name: "a.pdf", size: 101 * 1024 * 1024 })).toBe(FILE_TOO_BIG);
     expect(checkFile({ name: "a.docx", size: 10 })).toBe(FILE_NOT_SUPPORTED);
     expect(checkFile({ name: "photo", mimeType: "image/jpeg" })).toBeNull();
     expect(checkFile({ name: "x.CSV" })).toBeNull();

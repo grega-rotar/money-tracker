@@ -76,11 +76,10 @@ describe("Revolut CSV import", () => {
     expect(await rowsOf()).toHaveLength(before);
   });
 
-  it("rejects a file over 5 MB with 413", async () => {
-    const big = FIXTURE + "x".repeat(5 * 1024 * 1024);
+  it("accepts a file over the old 5 MB limit", async () => {
+    const big = FIXTURE + "x".repeat(6 * 1024 * 1024);
     const res = await upload(big);
-    expect(res.status).toBe(413);
-    expect(await res.json()).toEqual({ error: "File is larger than 5 MB" });
+    expect(res.status).not.toBe(413);
   });
 
   it("reports a malformed file", async () => {

@@ -1,6 +1,6 @@
 import type { Account, SmartImportEdit, SmartImportRow } from "./types";
 
-export const MAX_FILE_MB = 10;
+export const MAX_FILE_MB = 100;
 export const MAX_FILE_BYTES = MAX_FILE_MB * 1024 * 1024;
 export const FILE_TOO_BIG = `This file is too big. The limit is ${MAX_FILE_MB} MB.`;
 export const FILE_NOT_SUPPORTED = "This file type isn't supported. Use CSV, PDF, JPG or PNG.";

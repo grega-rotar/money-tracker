@@ -17,6 +17,8 @@ if (Platform.OS === "web" && typeof document !== "undefined" && !document.getEle
     [role="tab"]:focus-visible, [role="checkbox"]:focus-visible, [role="switch"]:focus-visible, a:focus-visible {
       outline: 2px solid ${palettes.light.primary}; outline-offset: 2px;
     }
+    /* Text fields show focus on their own wrapper border; drop the browser's inner box. */
+    input:focus, input:focus-visible, textarea:focus, textarea:focus-visible { outline: none; }
     html, body { background: ${palettes.light.background}; }
     @media (prefers-color-scheme: dark) {
       [role="button"]:focus-visible, [role="link"]:focus-visible, [role="radio"]:focus-visible,

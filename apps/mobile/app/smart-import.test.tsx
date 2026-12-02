@@ -123,12 +123,12 @@ describe("Smart import", () => {
     expect(calls.some((c) => c.method === "POST" && c.path === "/api/ai/consent")).toBe(true);
   });
 
-  it("refuses a file over 10 MB without uploading it", async () => {
+  it("refuses a file over 100 MB without uploading it", async () => {
     const calls = routes();
-    pickFile("huge.pdf", 11 * 1024 * 1024);
+    pickFile("huge.pdf", 101 * 1024 * 1024);
     await renderWithClient(<SmartImportScreen />);
     await fireEvent.press(await screen.findByRole("button", { name: "Choose a file" }));
-    expect(await screen.findByText("This file is too big. The limit is 10 MB.")).toBeOnTheScreen();
+    expect(await screen.findByText("This file is too big. The limit is 100 MB.")).toBeOnTheScreen();
     expect(calls.some((c) => c.method === "POST")).toBe(false);
   });
 

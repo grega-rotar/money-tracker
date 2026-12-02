@@ -4,6 +4,8 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { aiConfig } from "../src/ai/config";
 import { detectFileType, FILE_TYPE_COPY } from "../src/ai/file-type";
 import { MockAiProvider } from "../src/ai/mock";
+import { PDFDocument } from "pdf-lib";
+import type { ExtractInput } from "../src/ai/mock";
 import { importDrafts, imports, merchantRules, transactions } from "../src/db/schema";
 import { recoverAiJobs, runAiCleanup } from "../src/services/ai-usage";
 import { createTestApp, createVerifiedUser, type TestApp } from "./helpers/app";
@@ -257,10 +259,8 @@ describe("Smart import", () => {
   });
 
   it.each([
-    ["an 11 MB file", new Uint8Array(11 * 1024 * 1024).fill(0x41), 413, "File is larger than 10 MB"],
     ["XLSX (zip) bytes", new Uint8Array([0x50, 0x4b, 0x03, 0x04, 0x14, 0, 6, 0]), 422, FILE_TYPE_COPY.unsupported],
     ["HEIC bytes", new Uint8Array([0, 0, 0, 0x18, 0x66, 0x74, 0x79, 0x70, 0x68, 0x65, 0x69, 0x63]), 422, FILE_TYPE_COPY.unsupported],
-    ["250 KB of text", enc("2026-11-01,-1.00,EUR,x\n".repeat(11_000)), 422, FILE_TYPE_COPY.tooMuchText],
   ])("rejects %s", async (_name, bytes, status, error) => {
     const res = await uploadSmart(e.app, ana, bytes as Uint8Array);
     expect(res.status).toBe(status);
@@ -322,15 +322,49 @@ describe("Smart import", () => {
     expect(Array.from(d.rows![0]!.description)).toHaveLength(200);
   });
 
-  it("counts PDF pages from the page tree, and warns when they can't be counted", async () => {
-    const big = enc("%PDF-1.7\n2 0 obj << /Type /Pages /Kids [3 0 R] /Count 25 >> endobj\n%%EOF\n");
-    expect(detectFileType(big)).toEqual({ ok: false, error: FILE_TYPE_COPY.tooManyPages });
-    const small = enc("%PDF-1.7\n2 0 obj << /Type /Pages /Kids [3 0 R] /Count 3 >> endobj\n%%EOF\n");
-    expect(detectFileType(small)).toEqual({ ok: true, type: "pdf" });
+  it("refuses a file over the configured size", async () => {
+    const small = createTestApp(e.t.db, { ai: { provider: new MockAiProvider(), config: aiConfig({ maxFileMb: 1 }) } }).app;
+    const cookie = await createVerifiedUser(small, e.t.db, "smart-size@example.test");
+    const res = await uploadSmart(small, cookie, new Uint8Array(2 * 1024 * 1024).fill(0x41));
+    expect(res.status).toBe(413);
+    expect(await res.json()).toEqual({ error: "File is larger than 1 MB" });
+  });
+
+  it("reads long text in parts and joins every row", async () => {
+    const lines = Array.from({ length: 2_500 }, (_, i) => `2026-11-01,-1.00,EUR,Long statement row ${i}`);
+    const before = mock.calls.length;
+    const d = await uploadAndWait(e.app, ana, lines.join("\n") + "\n", { name: "long.csv" });
+    expect(d.status).toBe("ready");
+    expect(d.rows).toHaveLength(2_500);
+    const runs = mock.calls.slice(before);
+    expect(runs.length).toBeGreaterThan(1);
+    expect(runs.every((r) => Buffer.byteLength((r.input as ExtractInput).text!) <= 40 * 1024)).toBe(true);
+    expect(runs[1]!.prompt).toContain(`part 2 of ${runs.length}`);
+  });
+
+  it("reads a long PDF in ranges of 10 pages", async () => {
+    const doc = await PDFDocument.create();
+    for (let i = 0; i < 25; i++) doc.addPage();
+    const before = mock.calls.length;
+    const d = await uploadAndWait(e.app, ana, await doc.save(), { name: "year.pdf" });
+    expect(d.status).toBe("ready");
+    const prompts = mock.calls.slice(before).map((r) => r.prompt);
+    expect(prompts).toHaveLength(3);
+    expect(prompts[0]).toContain('pages "1-10"');
+    expect(prompts[1]).toContain('pages "11-20"');
+    expect(prompts[2]).toContain('pages "21-25"');
+    expect(d.rows).toHaveLength(3);
+  });
+
+  it("reads an unparseable PDF in one run that walks every page", async () => {
     const compressed = enc("%PDF-1.7\n5 0 obj << /Type /ObjStm /N 40 /Filter /FlateDecode >> stream\nxx\nendstream\n%%EOF\n");
-    expect(detectFileType(compressed)).toEqual({ ok: true, type: "pdf", warnings: [FILE_TYPE_COPY.pagesUnknown] });
-    const d = await uploadAndWait(e.app, ana, compressed, { name: "long.pdf" });
-    expect(d.warnings).toContain(FILE_TYPE_COPY.pagesUnknown);
+    expect(detectFileType(compressed)).toEqual({ ok: true, type: "pdf" });
+    const before = mock.calls.length;
+    const d = await uploadAndWait(e.app, ana, compressed, { name: "odd.pdf" });
+    expect(d.status).toBe("ready");
+    const runs = mock.calls.slice(before);
+    expect(runs).toHaveLength(1);
+    expect(runs[0]!.prompt).toContain("at most 20 pages per Read call");
   });
 
   it("isolates drafts: Bor gets 404 on Ana's, and lists only his own", async () => {

@@ -1,10 +1,12 @@
 import { createHash } from "node:crypto";
-import { cleanText, DESCRIPTION_MAX, today } from "@money/core";
+import { cleanText, DESCRIPTION_MAX, today, type ValidExtraction } from "@money/core";
 import { parseRevolutCsv, RevolutCsvError, selectImportable } from "@money/core/revolut-csv";
 import { and, desc, eq, gte, sql } from "drizzle-orm";
 import { Hono } from "hono";
 import { bodyLimit } from "hono/body-limit";
-import { detectFileType, type FileType } from "../ai/file-type";
+import { mergeExtractions, pageRanges, pdfPages, textChunks } from "../ai/chunks";
+import type { AiOutcome, ExtractRequest } from "../ai/extractor";
+import { detectFileType, pdfPageCount, type FileType } from "../ai/file-type";
 import { AI_ERROR_COPY, AiError, errorCodeOf } from "../ai/provider";
 import type { Db } from "../db/client";
 import { importDrafts } from "../db/schema";
@@ -16,7 +18,7 @@ import { CommitError, DRAFT_TTL_MS, type SmartImportService } from "../services/
 import type { AuthEnv } from "../types";
 import { aiFailure, guardAi, rateLimited, type AiRuntime } from "./ai";
 
-const DEFAULT_MAX_FILE_MB = 10;
+const DEFAULT_MAX_FILE_MB = 100;
 const MAX_PROCESSING = 2;
 const NOTHING_FOUND = "We couldn't find any transactions in this file.";
 
@@ -72,17 +74,33 @@ export function smartImportRoutes(deps: SmartImportRouteDeps) {
     let recorded = false;
     try {
       const [accounts, categories] = await Promise.all([deps.accounts.list(job.userId), deps.categories.list(job.userId)]);
-      const out = await rt.queue.run(() =>
-        rt.extractor.extract({
-          bytes: job.bytes,
-          text: job.text,
-          type: job.type,
-          categories: categories.map((c) => c.name),
-          accounts: accounts.map((a) => ({ name: a.name, currency: a.currency })),
-          base: job.base,
-          today: today(),
-        }),
-      );
+      const base: ExtractRequest = {
+        bytes: job.bytes,
+        type: job.type,
+        categories: categories.map((c) => c.name),
+        accounts: accounts.map((a) => ({ name: a.name, currency: a.currency })),
+        base: job.base,
+        today: today(),
+      };
+      // Long files are read in parts, one run after another, and the rows joined.
+      let requests: ExtractRequest[] = [base];
+      if (job.text !== undefined) {
+        requests = textChunks(job.text, job.type === "csv").map((p) => ({ ...base, text: p.text, part: { part: p.part, parts: p.parts } }));
+      } else if (job.type === "pdf") {
+        const latin1 = Buffer.from(job.bytes.buffer, job.bytes.byteOffset, job.bytes.byteLength).toString("latin1");
+        const pages = (await pdfPages(job.bytes)) ?? (pdfPageCount(latin1) || null);
+        if (pages && pages > 1) requests = pageRanges(pages).map((pages) => ({ ...base, pages }));
+      }
+      const outs: AiOutcome<ValidExtraction>[] = [];
+      for (const req of requests) outs.push(await rt.queue.run(() => rt.extractor.extract(req)));
+      const out = {
+        value: mergeExtractions(outs.map((o) => o.value)),
+        meta: {
+          durationMs: Date.now() - started,
+          account: outs[0]?.meta.account,
+          ...(outs.some((o) => o.meta.costUsd !== undefined) ? { costUsd: outs.reduce((n, o) => n + (o.meta.costUsd ?? 0), 0) } : {}),
+        },
+      };
       await usage.finish(job.runId, "ok", out.meta);
       recorded = true;
       const rows = await service.buildRows(job.userId, out.value, job.preferredAccountId);
