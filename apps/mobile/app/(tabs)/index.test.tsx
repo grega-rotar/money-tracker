@@ -1,5 +1,6 @@
 import { fireEvent, screen, within } from "@testing-library/react-native";
 import { router } from "expo-router";
+import { STREAK_DAYS } from "@money/core/fixtures/streak";
 import { mockFetch } from "../../test/mock-fetch";
 import { renderWithClient } from "../../test/render";
 import HomeScreen from "./index";
@@ -172,5 +173,38 @@ describe("Home tab", () => {
     await renderWithClient(<HomeScreen />);
     await screen.findByText("Spent €1,200.30");
     expect(screen.queryByText(/connection expired/)).toBeNull();
+  });
+  it("puts the streak chip in the top bar between the greeting and Insights", async () => {
+    mockFetch({
+      "GET /api/summary": { status: 200, body: NOVEMBER },
+      "GET /api/streak": { status: 200, body: { current: 4, todayLogged: true, today: "2026-11-20", days: STREAK_DAYS } },
+      "GET /api/ai/status": { status: 200, body: { enabled: true, consented: false, limits: { importsPerDay: 20, asksPerDay: 30, refreshesPerDay: 10 } } },
+    });
+    await renderWithClient(<HomeScreen />);
+    const chip = await screen.findByRole("button", { name: "4-day streak" });
+    const insights = await screen.findByRole("button", { name: "Insights" });
+    const greeting = screen.getByText(/^Good (morning|afternoon|evening)$/);
+    const bar = greeting.parent!;
+    const index = (el: typeof chip) => {
+      let node = el;
+      while (node.parent && node.parent !== bar) node = node.parent;
+      return bar.children.indexOf(node);
+    };
+    expect(index(greeting)).toBeLessThan(index(chip));
+    expect(index(chip)).toBeLessThan(index(insights));
+  });
+
+  it("hides the streak chip silently when the streak fails, and renders everything else", async () => {
+    mockFetch({
+      "GET /api/summary": { status: 200, body: NOVEMBER },
+      "GET /api/streak": { status: 500, body: { error: "boom" } },
+    });
+    await renderWithClient(<HomeScreen />);
+    await screen.findByText("Spent €1,200.30");
+    expect(await screen.findAllByTestId("category-segment")).toHaveLength(7);
+    expect(screen.getAllByTestId("trend-month")).toHaveLength(6);
+    expect(screen.getByText(/^Good (morning|afternoon|evening)$/)).toBeOnTheScreen();
+    expect(screen.queryByTestId("streak-chip")).toBeNull();
+    expect(screen.queryByText(/boom|Couldn't load/)).toBeNull();
   });
 });

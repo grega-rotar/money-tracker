@@ -7,6 +7,7 @@ import { BalanceHeader, spendDelta, StatPill } from "../../components/BalanceHea
 import { AiMark } from "../../components/brand/AiMark";
 import { Logo } from "../../components/brand/Logo";
 import { CategoryChart } from "../../components/CategoryChart";
+import { StreakChip } from "../../components/home/StreakChip";
 import { InsightsCard } from "../../components/insights/InsightsCard";
 import { MonthSwitcher } from "../../components/MonthSwitcher";
 import { FadeIn, PressableScale } from "../../components/motion";
@@ -75,6 +76,7 @@ export default function HomeScreen() {
       <View style={styles.topBar}>
         <Logo size={28} variant="mark" decorative />
         <Text style={[type.callout, { color: c.muted, flex: 1 }]}>{greeting()}</Text>
+        <StreakChip />
         {ai.available ? <IconButton art={<AiMark size={22} decorative />} accessibilityLabel="Insights" onPress={insights} /> : null}
       </View>
       <MonthSwitcher month={month} onChange={setMonth} />

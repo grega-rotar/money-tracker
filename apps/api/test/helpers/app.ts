@@ -29,6 +29,8 @@ export interface TestAppOptions {
   bank?: BankProvider;
   /** AI features; off when absent (the default), so existing suites are unchanged. */
   ai?: AiDeps;
+  /** App clock; real time when absent. */
+  now?: () => Date;
 }
 
 export function createTestApp(db: Db, opts: TestAppOptions = {}) {
@@ -42,7 +44,7 @@ export function createTestApp(db: Db, opts: TestAppOptions = {}) {
     mailer: opts.mailer ?? outbox,
     logError: opts.logError ?? (() => undefined),
   });
-  const app = createApp({ db, auth, bank, bankTokenKey: TEST_BANK_TOKEN_KEY, publicUrl: TEST_ORIGIN, ai: opts.ai });
+  const app = createApp({ db, auth, bank, bankTokenKey: TEST_BANK_TOKEN_KEY, publicUrl: TEST_ORIGIN, ai: opts.ai, now: opts.now });
   return { app, auth, outbox, bank };
 }
 

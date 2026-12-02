@@ -29,6 +29,8 @@ import { smartImportRoutes } from "./routes/smart-import";
 import { insightRoutes } from "./routes/insights";
 import { smartImportService } from "./services/smart-import";
 import { insightPayloadService } from "./services/insights";
+import { streakRoutes } from "./routes/streak";
+import { streakService } from "./services/streak";
 
 export interface AppDeps {
   db: Db;
@@ -43,6 +45,8 @@ export interface AppDeps {
    * answer 503 AI_UNAVAILABLE, so the route table is the same in every mode.
    */
   ai?: AiDeps;
+  /** The app clock (streak "today"). Tests inject a fixed one. */
+  now?: () => Date;
 }
 
 export function createApp(deps: AppDeps) {
@@ -83,6 +87,7 @@ export function createApp(deps: AppDeps) {
   authed.route("/", summaryRoutes(summaries));
   const budgets = budgetsService(db, summaries);
   authed.route("/", budgetRoutes(budgets, categories));
+  authed.route("/", streakRoutes(streakService(transactions, deps.now ?? (() => new Date()))));
 
   const ai = createAiRuntime(deps.ai);
   authed.route("/", aiRoutes(db, ai));

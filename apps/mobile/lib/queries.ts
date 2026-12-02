@@ -1,6 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { api } from "./api";
-import type { Account, AiStatus, BankConnection, Category, InsightsResponse, Summary, Transaction } from "./types";
+import type { Account, AiStatus, BankConnection, Category, InsightsResponse, Streak, Summary, Transaction } from "./types";
 
 export function useAccounts() {
   return useQuery({
@@ -25,7 +25,7 @@ export function useTransaction(id: string | undefined) {
 }
 
 /** Query keys whose data changes when a transaction is added, edited or deleted. */
-export const TRANSACTION_DEPENDENT_KEYS = [["transactions"], ["transaction"], ["accounts"], ["summary"], ["budgets"], ["recurring"], ["insights"]];
+export const TRANSACTION_DEPENDENT_KEYS = [["transactions"], ["transaction"], ["accounts"], ["summary"], ["budgets"], ["recurring"], ["insights"], ["streak"]];
 
 export function useBankConnections() {
   return useQuery({
@@ -80,5 +80,20 @@ export function useSummary(month: string) {
     queryKey: ["summary", { month }],
     queryFn: () => api<Summary>(`/summary?month=${month}`),
     placeholderData: (prev) => prev,
+  });
+}
+
+/** The device's IANA zone, for "today" on the server. Slashes stay readable in the query. */
+export function deviceTimeZone(): string {
+  return Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC";
+}
+
+/** `GET /streak?tz=…`: the logging streak (PRD playful redesign UI-007). Decorative, so errors stay silent. */
+export function useStreak() {
+  const tz = deviceTimeZone();
+  return useQuery({
+    queryKey: ["streak", { tz }],
+    queryFn: () => api<Streak>(`/streak?tz=${encodeURIComponent(tz).replace(/%2F/gi, "/")}`),
+    staleTime: 30_000,
   });
 }
