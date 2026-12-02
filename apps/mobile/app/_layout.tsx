@@ -11,6 +11,7 @@ import { StatusBar } from "expo-status-bar";
 import { useEffect, useState } from "react";
 import { Platform, View } from "react-native";
 import { GestureHandlerRootView } from "react-native-gesture-handler";
+import { CelebrationHost } from "../components/CelebrationSheet";
 import { ToastProvider } from "../components/Toast";
 import { authClient } from "../lib/auth-client";
 import { durations, useMotionEnabled } from "../lib/motion";
@@ -149,7 +150,11 @@ export default function RootLayout() {
           <ToastProvider>
             <StatusBar style="auto" />
             {fontsReady ? (
-              <RootNavigator />
+              <>
+                <RootNavigator />
+                {/* Milestone celebrations outlive the screen that triggered them (PRD FR-10). */}
+                <CelebrationHost />
+              </>
             ) : (
               <View testID="root-navigator-pending" style={{ flex: 1, backgroundColor: palettes[scheme].background }} />
             )}

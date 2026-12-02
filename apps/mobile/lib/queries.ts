@@ -88,11 +88,16 @@ export function deviceTimeZone(): string {
   return Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC";
 }
 
+/** The cache key of `useStreak()` on this device. */
+export function streakQueryKey() {
+  return ["streak", { tz: deviceTimeZone() }];
+}
+
 /** `GET /streak?tz=…`: the logging streak (PRD playful redesign UI-007). Decorative, so errors stay silent. */
 export function useStreak() {
   const tz = deviceTimeZone();
   return useQuery({
-    queryKey: ["streak", { tz }],
+    queryKey: streakQueryKey(),
     queryFn: () => api<Streak>(`/streak?tz=${encodeURIComponent(tz).replace(/%2F/gi, "/")}`),
     staleTime: 30_000,
   });

@@ -28,15 +28,19 @@ export function BottomSheet({
   footer,
   testID,
   titleLines,
+  overlay,
 }: {
   visible: boolean;
   onClose: () => void;
-  title: string;
+  /** Omit for a sheet with no title bar (the grabber stays; Escape, backdrop and drag still close it). */
+  title?: string;
   children: ReactNode;
   footer?: ReactNode;
   testID?: string;
   /** Clamp the title to this many lines with an ellipsis (e.g. 1 for a transaction description). */
   titleLines?: number;
+  /** Drawn above the sheet inside the modal (confetti). */
+  overlay?: ReactNode;
 }) {
   const { colors: c, floating } = useTheme();
   const insets = useInsets();
@@ -99,18 +103,23 @@ export function BottomSheet({
         >
           <View {...pan.panHandlers}>
             <View style={[styles.grabber, { backgroundColor: c.surface3 }]} />
-            <View style={styles.header}>
-              <Text accessibilityRole="header" numberOfLines={titleLines} ellipsizeMode="tail" style={[type.title2, { color: c.text, flex: 1 }]}>
-                {title}
-              </Text>
-              <IconButton icon="close" accessibilityLabel="Close" onPress={onClose} size={36} />
-            </View>
+            {title === undefined ? (
+              <View style={styles.bare} />
+            ) : (
+              <View style={styles.header}>
+                <Text accessibilityRole="header" numberOfLines={titleLines} ellipsizeMode="tail" style={[type.title2, { color: c.text, flex: 1 }]}>
+                  {title}
+                </Text>
+                <IconButton icon="close" accessibilityLabel="Close" onPress={onClose} size={36} />
+              </View>
+            )}
           </View>
           <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
             {children}
           </ScrollView>
           {footer ? <View style={styles.footer}>{footer}</View> : null}
         </Animated.View>
+        {overlay}
       </KeyboardAvoidingView>
     </Modal>
   );
@@ -128,6 +137,7 @@ const styles = StyleSheet.create({
   },
   grabber: { width: 36, height: 4, borderRadius: 2, alignSelf: "center", marginTop: 8 },
   header: { flexDirection: "row", alignItems: "center", gap: 12, paddingHorizontal: 20, paddingTop: 12, paddingBottom: 8 },
+  bare: { height: 12 },
   content: { paddingHorizontal: 20, paddingTop: 8, paddingBottom: 8, gap: 16 },
   footer: { paddingHorizontal: 20, paddingTop: 8, gap: 8 },
 });

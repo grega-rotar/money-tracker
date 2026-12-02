@@ -26,11 +26,12 @@ import Animated, {
   withDelay,
   withRepeat,
   withSequence,
+  withSpring,
   withTiming,
 } from "react-native-reanimated";
 import { SafeAreaInsetsContext } from "react-native-safe-area-context";
 import type { IoniconName } from "../lib/category-style";
-import { easings, useMotionEnabled } from "../lib/motion";
+import { easings, springs, useMotionEnabled } from "../lib/motion";
 import { useColors, useTheme, type Colors } from "../lib/theme";
 import { lip, radius, space, type } from "../lib/tokens";
 import { Chunky } from "./Chunky";
@@ -155,6 +156,23 @@ export function SectionLabel({ children, right }: { children: ReactNode; right?:
   );
 }
 
+const AnimatedTextInput = Animated.createAnimatedComponent(TextInput);
+
+/** The amount input shrinks long numbers down to this share of its 44 px size (PRD FR-18). */
+export const AMOUNT_MIN_FONT_SCALE = 0.6;
+/** Average advance of a Nunito Black tabular digit, as a share of the font size. */
+const DIGIT_ADVANCE = 0.62;
+
+/**
+ * `adjustsFontSizeToFit` for the amount input: RN's TextInput has no such prop, so the
+ * scale comes from the room left in the field and the number of characters, clamped to
+ * [AMOUNT_MIN_FONT_SCALE, 1].
+ */
+export function amountFontScale(available: number, chars: number, fontSize = type.amountInput.fontSize): number {
+  if (available <= 0 || chars <= 0) return 1;
+  return Math.min(1, Math.max(AMOUNT_MIN_FONT_SCALE, available / (chars * DIGIT_ADVANCE * fontSize)));
+}
+
 export function TextField({
   label,
   error,
@@ -193,7 +211,29 @@ export function TextField({
     shake.value = withSequence(withTiming(-6, step), withTiming(6, step), withTiming(-6, step), withTiming(6, step), withTiming(-3, step), withTiming(0, step));
   }, [error, motion, shake]);
   const shaking = useAnimatedStyle(() => ({ transform: [{ translateX: shake.value }] }));
-  const textStyle = amount ? type.amountInput : type.body;
+  // Amount: every change of the text pops the number (PRD UI-010), motion only.
+  const pop = useSharedValue(1);
+  const lastValue = useRef(props.value);
+  useEffect(() => {
+    if (lastValue.current === props.value) return;
+    lastValue.current = props.value;
+    if (!amount || !motion) return;
+    pop.value = withSequence(withTiming(1.06, { duration: 80 }), withSpring(1, springs.pop));
+  }, [amount, motion, props.value, pop]);
+  const popping = useAnimatedStyle(() => ({ transform: [{ scale: pop.value }] }));
+  const [boxWidth, setBoxWidth] = useState(0);
+  const [prefixWidth, setPrefixWidth] = useState(0);
+  const chars = Math.max((props.value ?? "").length, (props.placeholder ?? "").length);
+  // Box padding 14 + border 2 on each side, the prefix and its 8 px gap.
+  const room = boxWidth - 32 - (prefixWidth ? prefixWidth + space.sm : 0);
+  const fit = amount && boxWidth ? amountFontScale(room, chars) : 1;
+  // The amount input hugs its number (centred with the prefix), up to the room left.
+  const amountWidth = boxWidth ? Math.min(room, Math.ceil(chars * DIGIT_ADVANCE * type.amountInput.fontSize * fit) + 24) : undefined;
+  const textStyle = amount
+    ? fit < 1
+      ? { ...type.amountInput, fontSize: type.amountInput.fontSize * fit, lineHeight: type.amountInput.lineHeight * fit }
+      : type.amountInput
+    : type.body;
   return (
     <View style={styles.field}>
       {hideLabel ? null : (
@@ -211,6 +251,7 @@ export function TextField({
         ) : null}
         <View
           testID="field-box"
+          onLayout={amount ? (e) => setBoxWidth(e.nativeEvent.layout.width) : undefined}
           style={[
             styles.inputWrap,
             { backgroundColor: off ? c.surface2 : c.surface, borderColor: border },
@@ -220,11 +261,16 @@ export function TextField({
         >
           {icon ? <Ionicons name={icon} size={20} color={c.muted} /> : null}
           {prefix ? (
-            <Text accessible={false} maxFontSizeMultiplier={type.displaySm.maxFontSizeMultiplier} style={[amount ? type.displaySm : type.body, { color: c.muted }]}>
+            <Text
+              accessible={false}
+              onLayout={amount ? (e) => setPrefixWidth(e.nativeEvent.layout.width) : undefined}
+              maxFontSizeMultiplier={type.displaySm.maxFontSizeMultiplier}
+              style={[amount ? type.displaySm : type.body, { color: c.muted }]}
+            >
               {prefix}
             </Text>
           ) : null}
-          <TextInput
+          <AnimatedTextInput
             accessibilityLabel={label}
             placeholderTextColor={c.muted}
             maxFontSizeMultiplier={textStyle.maxFontSizeMultiplier}
@@ -239,11 +285,12 @@ export function TextField({
             style={[
               textStyle,
               styles.input,
-              amount && { textAlign: "center", flexGrow: 0, minWidth: 80 },
+              amount && { textAlign: "center", flexGrow: 0, flexBasis: "auto", minWidth: 80, width: amountWidth },
               { color: off ? c.muted : c.text },
               noOutline,
               props.multiline && { minHeight: 72, textAlignVertical: "top" },
               style,
+              amount && motion ? popping : null,
             ]}
             {...props}
           />

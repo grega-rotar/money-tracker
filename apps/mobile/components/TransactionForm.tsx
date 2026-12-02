@@ -75,7 +75,8 @@ export function TransactionForm({
   submitError?: string | null;
   /** Editing: offer to turn a category change into a merchant rule. */
   offerMerchantRule?: boolean;
-  onSubmit: (values: TransactionFormValues) => Promise<void> | void;
+  /** Resolve to `false` when the save failed: no success haptic then. */
+  onSubmit: (values: TransactionFormValues) => Promise<boolean | void> | boolean | void;
   /** Sticky header (the sheet header). */
   header?: ReactNode;
   /** Content above the fields (detail hero). */
@@ -122,7 +123,7 @@ export function TransactionForm({
     if (!description.trim()) return fail("Enter a description");
     setSaving(true);
     try {
-      await onSubmit({
+      const saved = await onSubmit({
         accountId: account.id,
         date,
         amount: expense ? -minor : minor,
@@ -131,7 +132,7 @@ export function TransactionForm({
         note: note.trim() ? note.trim() : null,
         ...(showRule ? { applyToMerchant } : {}),
       });
-      haptics.success();
+      if (saved !== false) haptics.success();
     } finally {
       setSaving(false);
     }
@@ -158,14 +159,23 @@ export function TransactionForm({
       {bankLocked ? null : (
         <>
           <View style={[styles.typeRow, { backgroundColor: c.surface2 }]}>
-            <Ionicons name={expense ? "arrow-up-circle" : "arrow-down-circle"} size={22} color={expense ? c.text : c.income} />
-            <Text style={[type.body, { color: c.text, flex: 1, fontWeight: "600" }]}>{expense ? "Expense" : "Income"}</Text>
+            <Ionicons
+              testID="type-icon"
+              name={expense ? "arrow-up-circle" : "arrow-down-circle"}
+              size={22}
+              color={expense ? c.danger : c.income}
+              accessible={false}
+            />
+            <Text maxFontSizeMultiplier={type.headline.maxFontSizeMultiplier} style={[type.headline, { color: c.text, flex: 1 }]}>
+              {expense ? "Expense" : "Income"}
+            </Text>
+            {/* Locked by ui-v2 §1.1 and PRD UI-010: danger track for Expense, income for Income. */}
             <Switch
               accessibilityRole="switch"
               accessibilityLabel="Expense"
               value={expense}
               onValueChange={setExpense}
-              trackColor={{ true: c.primary, false: c.income }}
+              trackColor={{ true: c.danger, false: c.income }}
               thumbColor={c.onPrimary}
               {...(Platform.OS === "web" ? ({ activeThumbColor: c.onPrimary } as object) : {})}
             />
