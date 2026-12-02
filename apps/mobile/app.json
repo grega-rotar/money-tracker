@@ -26,9 +26,24 @@
       "output": "single",
       "bundler": "metro"
     },
-    "plugins": ["expo-router", "expo-secure-store", "expo-web-browser"],
+    "plugins": [
+      "expo-router",
+      "expo-secure-store",
+      "expo-web-browser"
+    ],
     "experiments": {
       "typedRoutes": false
-    }
+    },
+    "extra": {
+      "router": {
+        "asyncRoutes": {
+          "web": true
+        }
+      },
+      "eas": {
+        "projectId": "fe39aefc-f8d6-4011-b9fa-da7bfcef2777"
+      }
+    },
+    "owner": "gregarotars-team"
   }
 }
