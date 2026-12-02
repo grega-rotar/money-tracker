@@ -10,3 +10,4 @@ export * from "./ai-json";
 export * from "./ai-extract";
 export * from "./insights";
 export * from "./streak";
+export * from "./budget-health";
