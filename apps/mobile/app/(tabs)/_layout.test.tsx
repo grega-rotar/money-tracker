@@ -107,6 +107,15 @@ describe("Tab bar", () => {
     });
   });
 
+  it("drops the vertical padding of every tab button so the 32 px icon and 14 px label fit the 64 px bar", async () => {
+    await renderTabs();
+    for (const t of TITLES) {
+      const style = StyleSheet.flatten(tabButton(t).props.style) ?? {};
+      expect(style.paddingTop ?? style.paddingVertical ?? style.padding ?? 0).toBe(0);
+      expect(style.paddingBottom ?? style.paddingVertical ?? style.padding ?? 0).toBe(0);
+    }
+  });
+
   it("moves the single pill to the pressed tab", async () => {
     await renderTabs();
     for (const [i, t] of TITLES.entries()) {

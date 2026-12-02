@@ -27,6 +27,9 @@ function TabButton(props: TabButtonProps) {
     <TabSelected.Provider value={selected}>
       <PlatformPressable
         {...props}
+        // The stock vertical tab has 5 px padding, which squeezes the 14 px label under the
+        // 32 px icon inside the 64 px bar (the label rendered 4 px tall on web).
+        style={[props.style, styles.button]}
         onPress={(e) => {
           if (!selected) haptics.selection();
           onPress?.(e);
@@ -121,6 +124,7 @@ export default function TabsLayout() {
 }
 
 const styles = StyleSheet.create({
+  button: { paddingVertical: 0 },
   iconWrap: { width: 56, height: 32, alignItems: "center", justifyContent: "center" },
   pill: { position: "absolute", width: 56, height: 32, borderRadius: 16 },
   label: { marginTop: 4, textAlign: "center" },
