@@ -1,5 +1,5 @@
 import { useColorScheme } from "react-native";
-import { elevation, radius, space, type } from "./tokens";
+import { floating, radius, space, type } from "./tokens";
 
 // PRD playful redesign §8.2. The light `text`, `income`, `danger` and `transfer` values
 // are locked by unit tests (Jest renders in light mode). Do not change them.
@@ -149,7 +149,8 @@ export function useTheme() {
     space,
     radius,
     type,
-    elevation: (level: Parameters<typeof elevation>[0]) => elevation(level, scheme),
+    /** The shadow (light) or top border (dark) of a floating layer. */
+    floating: () => floating(scheme, palettes[scheme].outline),
   };
 }
 

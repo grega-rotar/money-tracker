@@ -35,7 +35,7 @@ export function BottomSheet({
   footer?: ReactNode;
   testID?: string;
 }) {
-  const { colors: c, elevation } = useTheme();
+  const { colors: c, floating } = useTheme();
   const insets = useInsets();
   const motion = useMotionEnabled();
   const [mounted, setMounted] = useState(visible);
@@ -92,7 +92,7 @@ export function BottomSheet({
           testID={testID}
           accessibilityViewIsModal
           onLayout={(e) => setHeight(e.nativeEvent.layout.height)}
-          style={[styles.sheet, { backgroundColor: c.surface, paddingBottom: insets.bottom + space.lg }, elevation(3), motion ? sheet : null]}
+          style={[styles.sheet, { backgroundColor: c.surface, paddingBottom: insets.bottom + space.lg }, floating(), motion ? sheet : null]}
         >
           <View {...pan.panHandlers}>
             <View style={[styles.grabber, { backgroundColor: c.surface3 }]} />

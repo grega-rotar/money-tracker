@@ -31,7 +31,7 @@ function icon(name: string) {
 }
 
 export default function TabsLayout() {
-  const { colors: c, scheme, elevation } = useTheme();
+  const { colors: c, scheme, floating } = useTheme();
   const insets = useInsets();
   return (
     <Tabs
@@ -43,11 +43,11 @@ export default function TabsLayout() {
         tabBarStyle: {
           backgroundColor: c.surface,
           borderTopColor: c.outline,
-          borderTopWidth: scheme === "dark" ? 0 : StyleSheet.hairlineWidth,
+          borderTopWidth: scheme === "dark" ? 2 : StyleSheet.hairlineWidth,
           height: 72 + insets.bottom,
           paddingTop: 8,
           paddingBottom: Math.max(10, insets.bottom),
-          ...elevation(2),
+          ...floating(),
         },
         tabBarItemStyle: { paddingVertical: 0 },
         tabBarIconStyle: { width: 56, height: 30 },

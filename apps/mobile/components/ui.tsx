@@ -1,12 +1,12 @@
 import Ionicons from "@expo/vector-icons/Ionicons";
-import { Children, isValidElement, useContext, useState, type ReactNode } from "react";
+import { Children, isValidElement, useContext, useEffect, useState, type ReactNode } from "react";
 import {
-  ActivityIndicator,
   KeyboardAvoidingView,
   Platform,
   RefreshControl,
   ScrollView,
   StyleSheet,
+  Switch,
   Text,
   TextInput,
   View,
@@ -14,15 +14,26 @@ import {
   type NativeScrollEvent,
   type NativeSyntheticEvent,
   type StyleProp,
+  type SwitchProps,
   type TextInputProps,
   type TextStyle,
   type ViewStyle,
 } from "react-native";
+import Animated, {
+  cancelAnimation,
+  useAnimatedStyle,
+  useSharedValue,
+  withDelay,
+  withRepeat,
+  withSequence,
+  withTiming,
+} from "react-native-reanimated";
 import { SafeAreaInsetsContext } from "react-native-safe-area-context";
 import type { IoniconName } from "../lib/category-style";
-import { useColors, useTheme } from "../lib/theme";
-import { radius, space, type } from "../lib/tokens";
-import { PressableScale } from "./motion";
+import { easings, useMotionEnabled } from "../lib/motion";
+import { useColors, useTheme, type Colors } from "../lib/theme";
+import { lip, radius, space, type } from "../lib/tokens";
+import { Chunky } from "./Chunky";
 
 /** Safe-area insets, or zeros where no provider exists (unit tests). */
 export function useInsets() {
@@ -62,7 +73,7 @@ export function Screen({
   /** Pad for the status bar. Off for screens under a native header. */
   safeTop?: boolean;
 }) {
-  const { colors: c, elevation } = useTheme();
+  const { colors: c, floating } = useTheme();
   const insets = useInsets();
   const gutter = useGutter();
   const content = [styles.screen, { paddingHorizontal: gutter, paddingBottom: fab ? 112 : footer ? space.xxl : space.x4 }];
@@ -96,7 +107,7 @@ export function Screen({
           style={[
             styles.footer,
             { backgroundColor: c.surface, paddingBottom: space.lg + insets.bottom },
-            elevation(2),
+            floating(),
           ]}
         >
           <View style={[styles.footerInner, { paddingHorizontal: gutter }]}>{footer}</View>
@@ -155,50 +166,77 @@ export function TextField({
   hideLabel?: boolean;
 }) {
   const c = useColors();
+  const motion = useMotionEnabled();
   const [focused, setFocused] = useState(false);
   const amount = variant === "amount";
-  const ring = error ? c.danger : focused ? c.primary : "transparent";
+  const off = props.editable === false;
+  const border = error ? c.danger : focused ? c.primary : c.outlineStrong;
+  const ring = error ? c.dangerSoft : focused ? c.primarySoft : null;
+  // Error shake: ±6 px over 400 ms, motion only (PRD §8.6).
+  const shake = useSharedValue(0);
+  useEffect(() => {
+    if (!error || !motion) return;
+    const step = { duration: 400 / 6 };
+    shake.value = withSequence(withTiming(-6, step), withTiming(6, step), withTiming(-6, step), withTiming(6, step), withTiming(-3, step), withTiming(0, step));
+  }, [error, motion, shake]);
+  const shaking = useAnimatedStyle(() => ({ transform: [{ translateX: shake.value }] }));
+  const textStyle = amount ? type.amountInput : type.body;
   return (
     <View style={styles.field}>
-      {hideLabel ? null : <Text style={[type.caption, { color: c.muted }]}>{label}</Text>}
-      <View
-        style={[
-          styles.inputWrap,
-          { backgroundColor: c.surface2, borderColor: ring },
-          amount && styles.inputWrapAmount,
-          props.multiline && { height: undefined, minHeight: 96, alignItems: "flex-start", paddingVertical: 12 },
-        ]}
-      >
-        {icon ? <Ionicons name={icon} size={20} color={c.muted} /> : null}
-        {prefix ? (
-          <Text accessible={false} style={[amount ? type.displaySm : type.body, { color: c.muted }]}>
-            {prefix}
-          </Text>
+      {hideLabel ? null : (
+        <Text maxFontSizeMultiplier={type.callout.maxFontSizeMultiplier} style={[type.callout, { color: c.text }]}>
+          {label}
+        </Text>
+      )}
+      <Animated.View style={motion ? shaking : null}>
+        {ring ? (
+          <View
+            testID={error ? "field-error-ring" : "field-focus-ring"}
+            pointerEvents="none"
+            style={[styles.fieldRing, { borderColor: ring }]}
+          />
         ) : null}
-        <TextInput
-          accessibilityLabel={label}
-          placeholderTextColor={c.muted}
-          onFocus={(e) => {
-            setFocused(true);
-            onFocus?.(e);
-          }}
-          onBlur={(e) => {
-            setFocused(false);
-            onBlur?.(e);
-          }}
+        <View
+          testID="field-box"
           style={[
-            amount ? type.displaySm : type.body,
-            styles.input,
-            amount && { textAlign: "center", flexGrow: 0, minWidth: 80 },
-            { color: c.text },
-            noOutline,
-            props.multiline && { height: undefined, minHeight: 72, textAlignVertical: "top" },
-            style,
+            styles.inputWrap,
+            { backgroundColor: off ? c.surface2 : c.surface, borderColor: border },
+            amount && styles.inputWrapAmount,
+            props.multiline && { minHeight: 96, alignItems: "flex-start", paddingVertical: 12 },
           ]}
-          {...props}
-        />
-        {right}
-      </View>
+        >
+          {icon ? <Ionicons name={icon} size={20} color={c.muted} /> : null}
+          {prefix ? (
+            <Text accessible={false} maxFontSizeMultiplier={type.displaySm.maxFontSizeMultiplier} style={[amount ? type.displaySm : type.body, { color: c.muted }]}>
+              {prefix}
+            </Text>
+          ) : null}
+          <TextInput
+            accessibilityLabel={label}
+            placeholderTextColor={c.muted}
+            maxFontSizeMultiplier={textStyle.maxFontSizeMultiplier}
+            onFocus={(e) => {
+              setFocused(true);
+              onFocus?.(e);
+            }}
+            onBlur={(e) => {
+              setFocused(false);
+              onBlur?.(e);
+            }}
+            style={[
+              textStyle,
+              styles.input,
+              amount && { textAlign: "center", flexGrow: 0, minWidth: 80 },
+              { color: off ? c.muted : c.text },
+              noOutline,
+              props.multiline && { minHeight: 72, textAlignVertical: "top" },
+              style,
+            ]}
+            {...props}
+          />
+          {right}
+        </View>
+      </Animated.View>
       {error ? <ErrorText>{error}</ErrorText> : null}
     </View>
   );
@@ -207,13 +245,67 @@ export function TextField({
 export function ErrorText({ children }: { children: ReactNode }) {
   const c = useColors();
   return (
-    <Text accessibilityRole="alert" style={[type.callout, { color: c.danger }]}>
-      {children}
-    </Text>
+    <View style={styles.errorRow}>
+      <Ionicons name="alert-circle" size={16} color={c.danger} accessible={false} />
+      <Text accessibilityRole="alert" maxFontSizeMultiplier={type.callout.maxFontSizeMultiplier} style={[type.callout, { color: c.danger, flexShrink: 1 }]}>
+        {children}
+      </Text>
+    </View>
   );
 }
 
-export type ButtonVariant = "primary" | "secondary" | "danger" | "dangerSolid" | "ghost";
+export type ButtonVariant = "primary" | "secondary" | "success" | "gold" | "danger" | "dangerSolid" | "ghost";
+export type ButtonSize = "lg" | "md" | "sm";
+
+/** Face, lip, label and border per variant (PRD §8.6 Button table). */
+export function buttonColors(variant: ButtonVariant, c: Colors): { face: string; lip: string | null; fg: string; border: string | null } {
+  switch (variant) {
+    case "secondary":
+      return { face: c.surface, lip: c.outline, fg: c.primaryText, border: c.outline };
+    case "success":
+      return { face: c.mint, lip: c.mintLip, fg: c.onMint, border: null };
+    case "gold":
+      return { face: c.gold, lip: c.goldLip, fg: c.onGold, border: null };
+    case "danger":
+      return { face: c.surface, lip: c.dangerOutline, fg: c.danger, border: c.dangerOutline };
+    case "dangerSolid":
+      return { face: c.dangerSolid, lip: c.dangerLip, fg: c.onDanger, border: null };
+    case "ghost":
+      return { face: "transparent", lip: null, fg: c.primaryText, border: null };
+    default:
+      return { face: c.primary, lip: c.primaryLip, fg: c.onPrimary, border: null };
+  }
+}
+
+/** Face min height, lip depth, radius, padding and label per size (PRD §8.6). */
+const BUTTON_SIZES = {
+  lg: { face: 52, lip: lip.button, radius: radius.md, padX: 24, label: type.button, icon: 20 },
+  md: { face: 44, lip: lip.button, radius: radius.md, padX: 20, label: type.button, icon: 20 },
+  sm: { face: 36, lip: lip.buttonSm, radius: radius.sm, padX: 14, label: type.buttonSm, icon: 16 },
+} as const;
+
+function LoadingDot({ index, color, motion }: { index: number; color: string; motion: boolean }) {
+  const s = useSharedValue(motion ? 0.6 : 1);
+  useEffect(() => {
+    if (!motion) return;
+    s.value = withDelay(index * 120, withRepeat(withTiming(1, { duration: 300, easing: easings.inOut }), -1, true));
+    return () => cancelAnimation(s);
+  }, [motion, s, index]);
+  const style = useAnimatedStyle(() => ({ transform: [{ scale: s.value }] }));
+  return <Animated.View style={[styles.loadingDot, { backgroundColor: color }, motion ? style : null]} />;
+}
+
+/** Three 6 px dots, scale .6 → 1 over a 600 ms loop, staggered 120 ms. */
+function LoadingDots({ color }: { color: string }) {
+  const motion = useMotionEnabled();
+  return (
+    <View testID="button-loading-dots" accessible={false} style={styles.loadingDots}>
+      {[0, 1, 2].map((i) => (
+        <LoadingDot key={i} index={i} color={color} motion={motion} />
+      ))}
+    </View>
+  );
+}
 
 export function Button({
   title,
@@ -222,7 +314,7 @@ export function Button({
   variant = "primary",
   disabled,
   icon,
-  size = "md",
+  size = "lg",
   fullWidth = true,
   testID,
 }: {
@@ -232,49 +324,53 @@ export function Button({
   variant?: ButtonVariant;
   disabled?: boolean;
   icon?: IoniconName;
-  size?: "md" | "sm";
+  size?: ButtonSize;
   fullWidth?: boolean;
   testID?: string;
 }) {
   const c = useColors();
-  const palette: Record<ButtonVariant, { bg: string; fg: string }> = {
-    primary: { bg: c.primary, fg: c.onPrimary },
-    secondary: { bg: c.surface2, fg: c.text },
-    danger: { bg: c.dangerSoft, fg: c.danger },
-    dangerSolid: { bg: c.dangerSolid, fg: c.onDanger },
-    ghost: { bg: "transparent", fg: c.primary },
-  };
-  const { bg, fg } = palette[variant];
+  const dims = BUTTON_SIZES[size];
+  const colors = buttonColors(variant, c);
+  const fg = disabled ? c.disabledText : colors.fg;
   const off = Boolean(disabled || loading);
+  // The width with the title, so the loading dots don't make the button jump.
+  const [measured, setMeasured] = useState<number | null>(null);
   const small = size === "sm";
   return (
-    <PressableScale
+    <Chunky
       testID={testID}
+      faceTestID={testID ? `${testID}-face` : undefined}
       accessibilityRole="button"
       accessibilityLabel={title}
       accessibilityState={{ disabled: off, busy: Boolean(loading) }}
       disabled={off}
       onPress={onPress}
-      scaleTo={0.97}
-      hitSlop={small ? 6 : undefined}
-      style={({ pressed }) => [
-        styles.button,
-        small && styles.buttonSm,
-        !fullWidth && { alignSelf: "flex-start" },
-        { backgroundColor: bg, opacity: disabled && !loading ? 0.45 : pressed && variant === "ghost" ? 0.6 : 1 },
+      haptic={variant === "dangerSolid" ? "impactMedium" : "selection"}
+      lipColor={disabled || variant === "ghost" ? null : colors.lip}
+      depth={variant === "ghost" ? 0 : dims.lip}
+      radius={dims.radius}
+      hitSlop={small ? { top: 5, bottom: 5 } : undefined}
+      style={!fullWidth ? { alignSelf: "flex-start" } : null}
+      onFaceLayout={loading ? undefined : (e) => setMeasured(e.nativeEvent.layout.width)}
+      faceStyle={[
+        styles.buttonFace,
+        { minHeight: dims.face, paddingHorizontal: dims.padX, backgroundColor: disabled ? c.surface3 : colors.face },
+        colors.border && !disabled ? { borderWidth: 2, borderColor: colors.border } : null,
+        loading && measured ? { minWidth: measured } : null,
       ]}
+      pressedFaceStyle={variant === "ghost" ? { backgroundColor: c.surface3 } : null}
     >
       {loading ? (
-        <ActivityIndicator color={fg} />
+        <LoadingDots color={fg} />
       ) : (
         <View style={styles.buttonInner}>
-          {icon ? <Ionicons name={icon} size={small ? 16 : 20} color={fg} /> : null}
-          <Text numberOfLines={1} style={[type.callout, { fontWeight: "600", color: fg }]}>
+          {icon ? <Ionicons name={icon} size={dims.icon} color={fg} /> : null}
+          <Text numberOfLines={1} maxFontSizeMultiplier={dims.label.maxFontSizeMultiplier} style={[dims.label, { color: fg }]}>
             {title}
           </Text>
         </View>
       )}
-    </PressableScale>
+    </Chunky>
   );
 }
 
@@ -284,7 +380,8 @@ export function LinkText({ children, onPress, align }: { children: ReactNode; on
     <Text
       accessibilityRole="link"
       onPress={onPress}
-      style={[type.callout, styles.link, { color: c.primary, textAlign: align ?? "left" }]}
+      maxFontSizeMultiplier={type.callout.maxFontSizeMultiplier}
+      style={[type.callout, styles.link, { color: c.primaryText, textAlign: align ?? "left" }]}
     >
       {children}
     </Text>
@@ -296,39 +393,49 @@ export function IconButton({
   accessibilityLabel,
   onPress,
   variant = "soft",
-  size = 44,
+  size = 48,
   iconColor,
   disabled,
+  testID,
 }: {
   icon: IoniconName;
   accessibilityLabel: string;
   onPress: () => void;
   variant?: "soft" | "plain" | "primary";
+  /** The face size; 48 by default (PRD §8.6). Smaller faces get hitSlop up to 48. */
   size?: number;
   iconColor?: string;
   disabled?: boolean;
+  testID?: string;
 }) {
   const c = useColors();
-  const bg = variant === "primary" ? c.primary : variant === "soft" ? c.surface2 : "transparent";
-  const fg = iconColor ?? (variant === "primary" ? c.onPrimary : c.text);
+  const face = variant === "primary" ? c.primary : variant === "soft" ? c.surface2 : "transparent";
+  const lipColor = variant === "primary" ? c.primaryLip : variant === "soft" ? c.outline : null;
+  const fg = iconColor ?? (variant === "primary" ? c.onPrimary : c.primaryText);
+  const slop = Math.max(0, (48 - size) / 2);
   return (
-    <PressableScale
+    <Chunky
+      testID={testID}
+      faceTestID={testID ? `${testID}-face` : undefined}
       accessibilityRole="button"
       accessibilityLabel={accessibilityLabel}
       accessibilityState={{ disabled: Boolean(disabled) }}
       disabled={disabled}
       onPress={onPress}
-      scaleTo={0.92}
-      hitSlop={Math.max(4, (48 - size) / 2)}
-      style={[
-        { width: size, height: size, borderRadius: size / 2, backgroundColor: bg, alignItems: "center", justifyContent: "center" },
-        disabled && { opacity: 0.45 },
-      ]}
+      lipColor={disabled ? null : lipColor}
+      depth={lipColor ? lip.icon : 0}
+      radius={ICON_RADIUS}
+      hitSlop={slop ? slop : undefined}
+      style={disabled ? { opacity: 0.4 } : null}
+      faceStyle={[styles.iconFace, { width: size, minHeight: size, backgroundColor: face }]}
+      pressedFaceStyle={variant === "plain" ? { backgroundColor: c.surface3 } : null}
     >
       <Ionicons name={icon} size={Math.round(size / 2)} color={fg} />
-    </PressableScale>
+    </Chunky>
   );
 }
+
+const ICON_RADIUS = 14;
 
 export function Card({
   children,
@@ -345,38 +452,68 @@ export function Card({
   accessibilityLabel?: string;
   padded?: boolean;
 }) {
-  const { colors: c, elevation } = useTheme();
-  const base = [styles.card, !padded && { padding: 0 }, { backgroundColor: c.surface }, elevation(1), style];
+  const c = useColors();
+  const face = [styles.card, { backgroundColor: c.surface, borderColor: c.outline }, !padded && { padding: 0 }, style];
   if (onPress) {
     return (
-      <PressableScale testID={testID} accessibilityRole="button" accessibilityLabel={accessibilityLabel} onPress={onPress} scaleTo={0.98} style={base}>
+      <Chunky
+        testID={testID}
+        faceTestID={testID ? `${testID}-face` : undefined}
+        accessibilityRole="button"
+        accessibilityLabel={accessibilityLabel}
+        onPress={onPress}
+        lipColor={c.outline}
+        depth={lip.card}
+        pressDepth={3}
+        radius={radius.lg}
+        faceStyle={face}
+      >
         {children}
-      </PressableScale>
+      </Chunky>
     );
   }
   return (
-    <View testID={testID} style={base}>
+    <View testID={testID} style={face}>
       {children}
     </View>
   );
 }
 
 /**
- * One surface card holding rows, with hairlines between them inset past the avatar.
- * Replaces the old bordered lists.
+ * One static card holding rows, with 2 px dividers between them inset past the avatar.
  */
 export function ListGroup({ children, inset = 68, testID, style }: { children: ReactNode; inset?: number; testID?: string; style?: StyleProp<ViewStyle> }) {
-  const { colors: c, elevation } = useTheme();
+  const c = useColors();
   const items = Children.toArray(children).filter((x) => isValidElement(x) || typeof x === "string");
   return (
-    <View testID={testID} style={[styles.listGroup, { backgroundColor: c.surface }, elevation(1), style]}>
+    <View testID={testID} style={[styles.listGroup, { backgroundColor: c.surface, borderColor: c.outline }, style]}>
       {items.map((child, i) => (
         <View key={isValidElement(child) && child.key != null ? child.key : i}>
-          {i > 0 ? <View style={[styles.hairline, { marginLeft: inset, backgroundColor: c.outline }]} /> : null}
+          {i > 0 ? <View style={[styles.hairline, { marginLeft: inset, backgroundColor: c.surface2 }]} /> : null}
           {child}
         </View>
       ))}
     </View>
+  );
+}
+
+/**
+ * Every Switch except the locked `Expense` switch (PRD §8.6): Grape on, `outlineStrong`
+ * off, a `surface` thumb, 40% opacity when disabled.
+ */
+export function ThemedSwitch({ style, disabled, ...props }: SwitchProps) {
+  const c = useColors();
+  return (
+    <Switch
+      accessibilityRole="switch"
+      trackColor={{ true: c.primary, false: c.outlineStrong }}
+      thumbColor={c.surface}
+      ios_backgroundColor={c.outlineStrong}
+      disabled={disabled}
+      style={[disabled ? { opacity: 0.4 } : null, style]}
+      {...(Platform.OS === "web" ? ({ activeThumbColor: c.surface } as object) : {})}
+      {...props}
+    />
   );
 }
 
@@ -386,31 +523,29 @@ export const styles = StyleSheet.create({
   footer: { paddingTop: space.md },
   footerInner: { maxWidth: 720, width: "100%", alignSelf: "center", gap: space.sm },
   sectionLabel: { flexDirection: "row", alignItems: "center", marginTop: space.sm, marginBottom: -space.sm },
-  field: { gap: 6 },
+  field: { gap: space.sm },
+  fieldRing: { position: "absolute", top: -4, left: -4, right: -4, bottom: -4, borderWidth: 4, borderRadius: radius.md + 4 },
   inputWrap: {
     flexDirection: "row",
     alignItems: "center",
     gap: space.sm,
-    height: 52,
+    minHeight: 52,
     borderRadius: radius.md,
     borderWidth: 2,
     paddingHorizontal: 14,
   },
-  inputWrapAmount: { height: 72, justifyContent: "center" },
-  input: { flex: 1, minWidth: 0, paddingVertical: 0, height: "100%" },
-  button: {
-    minHeight: 52,
-    borderRadius: radius.lg,
-    paddingHorizontal: space.xl,
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  buttonSm: { minHeight: 36, borderRadius: radius.pill, paddingHorizontal: 14 },
+  inputWrapAmount: { minHeight: 80, justifyContent: "center" },
+  input: { flex: 1, minWidth: 0, paddingVertical: 0, alignSelf: "stretch" },
+  errorRow: { flexDirection: "row", alignItems: "center", gap: 6 },
+  buttonFace: { alignItems: "center", justifyContent: "center" },
   buttonInner: { flexDirection: "row", alignItems: "center", gap: space.sm },
-  link: { fontWeight: "600", paddingVertical: 12 },
-  card: { borderRadius: radius.xl, padding: space.xl, gap: space.md },
-  listGroup: { borderRadius: radius.lg, overflow: "hidden" },
-  hairline: { height: StyleSheet.hairlineWidth },
+  loadingDots: { flexDirection: "row", alignItems: "center", gap: 6, minHeight: 22 },
+  loadingDot: { width: 6, height: 6, borderRadius: 3 },
+  iconFace: { alignItems: "center", justifyContent: "center" },
+  link: { paddingVertical: 12 },
+  card: { borderRadius: radius.lg, borderWidth: 2, padding: space.xl, gap: space.md },
+  listGroup: { borderRadius: radius.lg, borderWidth: 2, overflow: "hidden" },
+  hairline: { height: 2 },
 });
 
 /**

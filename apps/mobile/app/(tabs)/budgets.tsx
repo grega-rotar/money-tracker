@@ -113,7 +113,7 @@ export default function BudgetsScreen() {
               </FadeIn>
             ))}
           </ListGroup>
-          <Button title="Set a budget" variant="secondary" icon="add" onPress={() => open()} />
+          <Button testID="budgets-set-button" title="Set a budget" variant="secondary" icon="add" onPress={() => open()} />
         </>
       )}
       <BottomSheet

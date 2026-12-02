@@ -1,4 +1,5 @@
 import { fireEvent, render, screen } from "@testing-library/react-native";
+import * as Haptics from "expo-haptics";
 import { TransactionForm, type TransactionFormValues } from "./TransactionForm";
 
 const ACCOUNTS = [
@@ -50,6 +51,14 @@ describe("TransactionForm", () => {
     const onSubmit = await submitWithAmount("");
     expect(onSubmit).not.toHaveBeenCalled();
     expect(screen.getByText("Enter an amount")).toBeOnTheScreen();
+  });
+
+  it("plays one error haptic when the amount is empty", async () => {
+    jest.mocked(Haptics.notificationAsync).mockClear();
+    await submitWithAmount("");
+    expect(screen.getByText("Enter an amount")).toBeOnTheScreen();
+    expect(Haptics.notificationAsync).toHaveBeenCalledTimes(1);
+    expect(Haptics.notificationAsync).toHaveBeenCalledWith(Haptics.NotificationFeedbackType.Error);
   });
 
   it("offers Always categorise \"Amazon\" as Shopping, ticked, once the category changes", async () => {

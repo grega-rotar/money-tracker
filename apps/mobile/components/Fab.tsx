@@ -2,40 +2,50 @@ import Ionicons from "@expo/vector-icons/Ionicons";
 import { useEffect } from "react";
 import { StyleSheet, useWindowDimensions } from "react-native";
 import Animated, { useAnimatedStyle, useSharedValue, withTiming } from "react-native-reanimated";
-import { easings, useMotionEnabled } from "../lib/motion";
-import { useTheme } from "../lib/theme";
-import { space } from "../lib/tokens";
-import { PressableScale } from "./motion";
+import { durations, easings, useMotionEnabled } from "../lib/motion";
+import { useColors } from "../lib/theme";
+import { lip, space } from "../lib/tokens";
+import { Chunky } from "./Chunky";
 
-/** The floating add button. M16: slides away while scrolling down, back on scroll up. */
+const SIZE = 64;
+const RADIUS = 22;
+
+/**
+ * The floating add button: a 64 Grape face on a 5 dp lip (PRD §8.6). Slides away while
+ * scrolling down and back on scroll up; with reduced motion it fades instead.
+ */
 export function Fab({ onPress, accessibilityLabel, hidden }: { onPress: () => void; accessibilityLabel: string; hidden?: boolean }) {
-  const { colors: c, elevation } = useTheme();
+  const c = useColors();
   const motion = useMotionEnabled();
-  const y = useSharedValue(0);
+  const t = useSharedValue(hidden ? 1 : 0);
   useEffect(() => {
-    const to = hidden ? 96 : 0;
-    y.value = motion ? withTiming(to, { duration: 200, easing: easings.inOut }) : to;
-  }, [hidden, motion, y]);
+    const to = hidden ? 1 : 0;
+    t.value = withTiming(to, { duration: motion ? durations.base : durations.fast, easing: easings.inOut });
+  }, [hidden, motion, t]);
   // On wide windows it sits at the right edge of the centred 720 column, not the window.
   const width = useWindowDimensions().width;
   const right = width >= 768 ? Math.max(16, (width - 720) / 2 + space.xxl) : 16;
-  const style = useAnimatedStyle(() => ({ transform: [{ translateY: y.value }] }));
+  const style = useAnimatedStyle(() => (motion ? { transform: [{ translateY: t.value * 96 }] } : { opacity: 1 - t.value }));
   return (
-    <Animated.View pointerEvents="box-none" style={[styles.wrap, { right }, style]}>
-      <PressableScale
+    <Animated.View pointerEvents={hidden ? "none" : "box-none"} style={[styles.wrap, { right }, style]}>
+      <Chunky
+        testID="fab"
+        faceTestID="fab-face"
         accessibilityRole="button"
         accessibilityLabel={accessibilityLabel}
         onPress={onPress}
-        scaleTo={0.95}
-        style={[styles.fab, { backgroundColor: c.primary }, elevation("fab")]}
+        lipColor={c.primaryLip}
+        depth={lip.fab}
+        radius={RADIUS}
+        faceStyle={[styles.face, { backgroundColor: c.primary }]}
       >
-        <Ionicons name="add" size={28} color={c.onPrimary} />
-      </PressableScale>
+        <Ionicons testID="fab-icon" name="add" size={28} color={c.onPrimary} />
+      </Chunky>
     </Animated.View>
   );
 }
 
 const styles = StyleSheet.create({
   wrap: { position: "absolute", bottom: 16 },
-  fab: { width: 56, height: 56, borderRadius: 28, alignItems: "center", justifyContent: "center" },
+  face: { width: SIZE, minHeight: SIZE, alignItems: "center", justifyContent: "center" },
 });

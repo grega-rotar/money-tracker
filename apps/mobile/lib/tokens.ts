@@ -52,25 +52,15 @@ export const type = {
 
 export const tabularNums = { fontVariant: tabular } satisfies TextStyle;
 
-export type ElevationLevel = 0 | 1 | 2 | 3 | "fab";
-
-/** Light-mode shadows. Dark mode separates layers by surface lightness instead. */
-export function elevation(level: ElevationLevel, scheme: "light" | "dark"): ViewStyle {
-  if (level === 0 || scheme === "dark") return {};
-  const spec = {
-    1: { y: 1, blur: 2, color: "rgba(16,24,40,0.06)", elev: 1 },
-    2: { y: 4, blur: 12, color: "rgba(16,24,40,0.08)", elev: 3 },
-    3: { y: -8, blur: 24, color: "rgba(16,24,40,0.12)", elev: 8 },
-    fab: { y: 6, blur: 16, color: "rgba(79,70,229,0.35)", elev: 6 },
-  }[level];
-  if (Platform.OS === "web") return { boxShadow: `0px ${spec.y}px ${spec.blur}px ${spec.color}` } as ViewStyle;
-  return {
-    shadowColor: "rgb(16,24,40)",
-    shadowOffset: { width: 0, height: spec.y },
-    shadowOpacity: Number(spec.color.split(",")[3]!.replace(")", "")) * 1.2,
-    shadowRadius: spec.blur / 2,
-    elevation: spec.elev,
-  };
+/**
+ * The one shadow for floating layers (BottomSheet, Toast, sticky footers, the tab bar), PRD §8.4.
+ * Light: `0 -8px 24px rgba(17,20,24,.12)`. Dark: no shadow, a 2 px `outline` top border instead.
+ * Static content has no elevation at all: a 2 px `outline` border.
+ */
+export function floating(scheme: "light" | "dark", outline: string): ViewStyle {
+  if (scheme === "dark") return { borderTopWidth: 2, borderTopColor: outline };
+  if (Platform.OS === "web") return { boxShadow: "0px -8px 24px rgba(17,20,24,0.12)" } as ViewStyle;
+  return { shadowColor: "rgb(17,20,24)", shadowOffset: { width: 0, height: -8 }, shadowOpacity: 0.12, shadowRadius: 12, elevation: 8 };
 }
 
 /** Minimum touch target (dp). */

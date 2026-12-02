@@ -110,6 +110,7 @@ export function TransactionForm({
   function fail(message: string) {
     setError(message);
     setShakes((n) => n + 1);
+    haptics.error();
   }
 
   async function submit() {
