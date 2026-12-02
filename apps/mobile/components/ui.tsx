@@ -1,5 +1,5 @@
 import Ionicons from "@expo/vector-icons/Ionicons";
-import { Children, isValidElement, useContext, useEffect, useState, type ReactNode } from "react";
+import { Children, isValidElement, useContext, useEffect, useRef, useState, type ReactNode } from "react";
 import {
   KeyboardAvoidingView,
   Platform,
@@ -519,9 +519,19 @@ export function ListGroup({ children, inset = 68, testID, style }: { children: R
  */
 export function ThemedSwitch({ style, disabled, ...props }: SwitchProps) {
   const c = useColors();
+  // Web: react-native-web renders a role="switch" checkbox input and forwards the ref to
+  // it. Mirror the state into aria-checked there, and keep the wrapper free of a second
+  // switch role.
+  const input = useRef<unknown>(null);
+  const checked = Boolean(props.value);
+  useEffect(() => {
+    if (Platform.OS !== "web") return;
+    (input.current as HTMLElement | null)?.setAttribute?.("aria-checked", String(checked));
+  }, [checked]);
   return (
     <Switch
-      accessibilityRole="switch"
+      ref={input as never}
+      accessibilityRole={Platform.OS === "web" ? undefined : "switch"}
       trackColor={{ true: c.primary, false: c.outlineStrong }}
       thumbColor={c.surface}
       ios_backgroundColor={c.outlineStrong}

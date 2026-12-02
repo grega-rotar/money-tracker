@@ -2,6 +2,7 @@ import * as Haptics from "expo-haptics";
 import { createContext, createElement, useContext, type ReactNode } from "react";
 import { Platform } from "react-native";
 import { Easing, useReducedMotion } from "react-native-reanimated";
+import { getPrefs, usePrefs } from "./prefs";
 
 /** Durations in ms (PRD §8.5). */
 export const durations = {
@@ -52,13 +53,16 @@ export function MotionOverride({ value, children }: { value?: boolean; children?
 }
 
 /**
- * False when the OS asks for reduced motion, and always under Jest. Components then
- * render their end state at once: final numbers, full bars, no movement. A
- * `MotionOverride` above the caller wins over both.
+ * False when the in-app "Reduce motion" pref is on, when the OS asks for reduced
+ * motion, and always under Jest. Components then render their end state at once:
+ * final numbers, full bars, no movement. The pref wins over everything; otherwise a
+ * `MotionOverride` above the caller wins over the OS and Jest.
  */
 export function useMotionEnabled(): boolean {
   const reduced = useReducedMotion();
   const override = useContext(MotionContext);
+  const { reduceMotion } = usePrefs();
+  if (reduceMotion) return false;
   if (override !== undefined) return override;
   return !IS_TEST && !reduced;
 }
@@ -68,10 +72,11 @@ export function staggerDelay(index: number | undefined, step = 30): number {
   return index === undefined ? 0 : Math.min(index, 9) * step;
 }
 
-const native = () => Platform.OS !== "web";
+/** Native only, and only while the Haptics pref is on (PRD FR-4). */
+const native = () => Platform.OS !== "web" && getPrefs().haptics;
 const ignore = () => undefined;
 
-/** Native-only haptics (PRD FR-4). Web does nothing. */
+/** Native-only haptics (PRD FR-4). Web, and the Haptics pref off, do nothing. */
 export const haptics = {
   selection() {
     if (native()) void Haptics.selectionAsync().catch(ignore);

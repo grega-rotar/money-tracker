@@ -1,8 +1,16 @@
-import { render, screen } from "@testing-library/react-native";
+import { act, render, screen } from "@testing-library/react-native";
 import * as Haptics from "expo-haptics";
 import { createElement } from "react";
 import { Platform, Text } from "react-native";
+import { useReducedMotion } from "react-native-reanimated";
 import { curves, durations, easings, haptics, MotionOverride, springs, useMotionEnabled } from "./motion";
+import { resetPrefsCache, setPref } from "./prefs";
+
+const secureStore = jest.requireMock("expo-secure-store") as { __store: Map<string, string> };
+afterEach(() => {
+  secureStore.__store.clear();
+  resetPrefsCache();
+});
 
 describe("motion tokens (PRD §8.5)", () => {
   it("exports the durations", () => {
@@ -53,6 +61,23 @@ describe("useMotionEnabled", () => {
     await render(createElement(MotionOverride, { value: false }, createElement(Probe)));
     expect(screen.getByText("motion off")).toBeOnTheScreen();
   });
+
+  it("returns false with the Reduce motion pref on, even when the OS setting is off (and motion is forced on)", async () => {
+    expect(useReducedMotion()).toBe(false); // OS reduced motion is off in the mock
+    await render(createElement(MotionOverride, { value: true }, createElement(Probe)));
+    expect(screen.getByText("motion on")).toBeOnTheScreen();
+    await act(() => setPref("reduceMotion", true));
+    expect(screen.getByText("motion off")).toBeOnTheScreen();
+    await act(() => setPref("reduceMotion", false));
+    expect(screen.getByText("motion on")).toBeOnTheScreen();
+  });
+
+  it("reads a stored Reduce motion pref on first render", async () => {
+    secureStore.__store.set("prefs.v1", JSON.stringify({ haptics: true, reduceMotion: true }));
+    resetPrefsCache();
+    await render(createElement(MotionOverride, { value: true }, createElement(Probe)));
+    expect(screen.getByText("motion off")).toBeOnTheScreen();
+  });
 });
 
 describe("haptics", () => {
@@ -85,6 +110,15 @@ describe("haptics", () => {
 
   it.each(cases.map(([n]) => n))("%s does nothing on web", (name) => {
     setOS("web");
+    haptics[name]();
+    expect(Haptics.selectionAsync).not.toHaveBeenCalled();
+    expect(Haptics.notificationAsync).not.toHaveBeenCalled();
+    expect(Haptics.impactAsync).not.toHaveBeenCalled();
+  });
+
+  it.each(cases.map(([n]) => n))("%s does nothing on iOS with the Haptics pref off", (name) => {
+    setOS("ios");
+    setPref("haptics", false);
     haptics[name]();
     expect(Haptics.selectionAsync).not.toHaveBeenCalled();
     expect(Haptics.notificationAsync).not.toHaveBeenCalled();
