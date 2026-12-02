@@ -100,6 +100,7 @@ export function EmptyState({
   message,
   hint,
   icon = "receipt-outline",
+  art,
   action,
   onAction,
   children,
@@ -107,6 +108,8 @@ export function EmptyState({
   message: string;
   hint?: string;
   icon?: IoniconName;
+  /** Rendered in place of the icon circle (e.g. `<AiMark size={56} />`). */
+  art?: ReactNode;
   action?: string;
   onAction?: () => void;
   children?: ReactNode;
@@ -114,9 +117,11 @@ export function EmptyState({
   const c = useColors();
   return (
     <View style={styles.empty}>
-      <View style={[styles.emptyIcon, { backgroundColor: c.primarySoft }]}>
-        <Ionicons name={icon} size={30} color={c.primary} />
-      </View>
+      {art ?? (
+        <View style={[styles.emptyIcon, { backgroundColor: c.primarySoft }]}>
+          <Ionicons name={icon} size={30} color={c.primary} />
+        </View>
+      )}
       <Text style={[type.headline, { color: c.text, textAlign: "center" }]}>{message}</Text>
       {hint ? <Text style={[type.body, { color: c.muted, textAlign: "center" }]}>{hint}</Text> : null}
       {action && onAction ? (

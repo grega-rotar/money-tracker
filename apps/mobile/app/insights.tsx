@@ -7,6 +7,7 @@ import { Platform, StyleSheet, Text, View } from "react-native";
 import Animated, { cancelAnimation, Easing, useAnimatedStyle, useSharedValue, withRepeat, withTiming } from "react-native-reanimated";
 import { AiConsent } from "../components/ai/AiConsent";
 import { Badge } from "../components/Badge";
+import { AiMark } from "../components/brand/AiMark";
 import { CategoryChart } from "../components/CategoryChart";
 import { MerchantAvatar } from "../components/MerchantAvatar";
 import { MonthSwitcher } from "../components/MonthSwitcher";
@@ -134,7 +135,7 @@ function AskBox({ month }: { month: string }) {
           </FadeIn>
           <View style={styles.answerRow}>
             <View style={[styles.aiAvatar, { backgroundColor: c.aiSoft }]}>
-              <Ionicons name="sparkles" size={14} color={c.ai} />
+              <AiMark size={28} />
             </View>
             {m.answer ? (
               <FadeIn style={[styles.bubble, { backgroundColor: c.surface2, flex: 1 }]} testID="ask-answer">
@@ -395,7 +396,7 @@ export default function InsightsScreen() {
   if (ai.isPending) {
     content = <SkeletonCard lines={3} />;
   } else if (!ai.available) {
-    content = <EmptyState icon="sparkles" message="Insights aren't available right now." />;
+    content = <EmptyState art={<AiMark size={56} />} message="Insights aren't available right now." />;
   } else if (!ai.consented || (insights.error instanceof ApiError && insights.error.code === "AI_CONSENT_REQUIRED")) {
     content = <AiConsent title="Let Claude explain your spending" onNotNow={goBack} />;
   } else if (insights.isPending) {
@@ -409,14 +410,14 @@ export default function InsightsScreen() {
     );
   } else if (insights.isError) {
     if (insights.error instanceof ApiError && insights.error.code === "AI_UNAVAILABLE") {
-      content = <EmptyState icon="sparkles" message="Insights aren't available right now." />;
+      content = <EmptyState art={<AiMark size={56} />} message="Insights aren't available right now." />;
     } else {
       content = <InlineRetry what="insights" onRetry={() => insights.refetch()} />;
     }
   } else if (data!.status === "empty") {
     content = (
       <EmptyState
-        icon="sparkles"
+        art={<AiMark size={56} />}
         message={`Not enough transactions in ${formatMonth(month)} yet.`}
         action="Add transaction"
         onAction={() => router.push({ pathname: "/transaction/new", params: { month } })}
@@ -428,7 +429,7 @@ export default function InsightsScreen() {
       <>
         {d.status === "pending" ? (
           <Card testID="insights-thinking" style={[styles.thinking, { backgroundColor: c.aiSoft }]}>
-            <Thinking size={28} label="Looking at your month…" />
+            <Thinking label="Looking at your month…" />
             <Text style={[type.caption, { color: c.muted, textAlign: "center" }]}>This usually takes under a minute.</Text>
           </Card>
         ) : d.status === "failed" ? (
@@ -443,7 +444,7 @@ export default function InsightsScreen() {
           <FadeIn>
             <Card testID="insights-summary" style={{ backgroundColor: c.aiSoft }}>
               <View style={styles.rowHead}>
-                <Ionicons name="sparkles" size={16} color={c.ai} />
+                <AiMark size={20} decorative />
                 <Text style={[type.overline, { color: c.ai, flex: 1 }]}>{formatMonth(month)}</Text>
                 <Badge label="AI" tone="ai" />
               </View>
@@ -506,7 +507,7 @@ const styles = StyleSheet.create({
   bubble: { borderRadius: radius.lg, paddingHorizontal: 14, paddingVertical: 10, maxWidth: "88%" },
   mine: { alignSelf: "flex-end" },
   answerRow: { flexDirection: "row", alignItems: "flex-start", gap: 8 },
-  aiAvatar: { width: 28, height: 28, borderRadius: 14, alignItems: "center", justifyContent: "center", marginTop: 4 },
+  aiAvatar: { width: 36, height: 36, borderRadius: 18, alignItems: "center", justifyContent: "center", marginTop: 4 },
   askRow: { flexDirection: "row", alignItems: "flex-end", gap: 8 },
   dot: { width: 20, height: 20, borderRadius: 10 },
   thinking: { alignItems: "center", paddingVertical: 32 },

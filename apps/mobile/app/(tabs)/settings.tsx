@@ -9,22 +9,22 @@ import { Chips } from "../../components/Chips";
 import { MerchantAvatar } from "../../components/MerchantAvatar";
 import { FadeIn, PressableScale } from "../../components/motion";
 import { useToast } from "../../components/Toast";
-import { Card, Heading, ListGroup, Screen, SectionLabel } from "../../components/ui";
+import { AiMark } from "../../components/brand/AiMark";
+import { Card, Heading, ListGroup, Screen, SectionLabel, type IconOrArt } from "../../components/ui";
 import { api } from "../../lib/api";
 import { authClient } from "../../lib/auth-client";
-import type { IoniconName } from "../../lib/category-style";
 import { useAiStatus } from "../../lib/queries";
 import { useColors } from "../../lib/theme";
 import { radius, type } from "../../lib/tokens";
 
-function SettingRow({
+export function SettingRow({
   icon,
+  art,
   label,
   value,
   onPress,
   tone = "default",
-}: {
-  icon: IoniconName;
+}: IconOrArt & {
   label: string;
   value?: string;
   onPress: () => void;
@@ -42,7 +42,7 @@ function SettingRow({
       style={({ pressed }) => [styles.row, { backgroundColor: pressed ? c.surface3 : "transparent" }]}
     >
       <View style={[styles.iconTile, { backgroundColor: tile }]}>
-        <Ionicons name={icon} size={18} color={ink} />
+        {art ?? <Ionicons name={icon!} size={18} color={ink} />}
       </View>
       <Text style={[type.body, { color: tone === "danger" ? c.danger : c.text, flex: 1, fontWeight: "500" }]}>{label}</Text>
       {value ? <Text style={[type.callout, { color: c.muted }]}>{value}</Text> : null}
@@ -108,7 +108,7 @@ export default function SettingsScreen() {
 
       <SectionLabel>Import and banks</SectionLabel>
       <ListGroup inset={ROW_INSET}>
-        {ai.available ? <SettingRow icon="sparkles" tone="ai" label="Smart import" onPress={() => router.push("/smart-import")} /> : null}
+        {ai.available ? <SettingRow art={<AiMark size={20} decorative />} tone="ai" label="Smart import" onPress={() => router.push("/smart-import")} /> : null}
         <SettingRow icon="document-text-outline" label="Import Revolut CSV" onPress={() => router.push("/import")} />
         <SettingRow icon="business-outline" label="Banks" onPress={() => router.push("/settings/banks")} />
       </ListGroup>

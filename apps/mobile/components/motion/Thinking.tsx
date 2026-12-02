@@ -1,14 +1,7 @@
-import Ionicons from "@expo/vector-icons/Ionicons";
 import { useEffect } from "react";
 import { StyleSheet, Text, View } from "react-native";
-import Animated, {
-  cancelAnimation,
-  useAnimatedStyle,
-  useSharedValue,
-  withDelay,
-  withRepeat,
-  withTiming,
-} from "react-native-reanimated";
+import Animated, { cancelAnimation, useAnimatedStyle, useSharedValue, withDelay, withRepeat, withTiming } from "react-native-reanimated";
+import { AiMark } from "../brand/AiMark";
 import { easings, useMotionEnabled } from "../../lib/motion";
 import { useColors } from "../../lib/theme";
 import { type } from "../../lib/tokens";
@@ -25,21 +18,14 @@ function Dot({ index, color, motion }: { index: number; color: string; motion: b
 }
 
 /**
- * M18/M19: the AI is working. `sparkles` pulses gently; `dots` are typing dots.
+ * M18/M19: the AI is working. `ai` shows the thinking `AiMark`; `dots` are typing dots.
  * Under reduced motion both stay still.
  */
-export function Thinking({ variant = "sparkles", size = 28, label }: { variant?: "sparkles" | "dots"; size?: number; label?: string }) {
+export function Thinking({ variant = "ai", size = 56, label }: { variant?: "ai" | "dots"; size?: number; label?: string }) {
   const c = useColors();
   const motion = useMotionEnabled();
-  const t = useSharedValue(0);
-  useEffect(() => {
-    if (!motion || variant !== "sparkles") return;
-    t.value = withRepeat(withTiming(1, { duration: 900, easing: easings.inOut }), -1, true);
-    return () => cancelAnimation(t);
-  }, [motion, t, variant]);
-  const pulse = useAnimatedStyle(() => ({ opacity: 0.7 + 0.3 * t.value, transform: [{ scale: 1 + 0.08 * t.value }] }));
   return (
-    <View accessibilityRole="progressbar" accessibilityLabel={label ?? "Working"} style={styles.wrap}>
+    <View accessible accessibilityRole="progressbar" accessibilityLabel={label ?? "Working"} style={styles.wrap}>
       {variant === "dots" ? (
         <View style={styles.dots}>
           {[0, 1, 2].map((i) => (
@@ -47,14 +33,7 @@ export function Thinking({ variant = "sparkles", size = 28, label }: { variant?:
           ))}
         </View>
       ) : (
-        <Animated.View
-          style={[
-            { width: size * 2, height: size * 2, borderRadius: size, backgroundColor: c.aiSoft, alignItems: "center", justifyContent: "center" },
-            motion ? pulse : null,
-          ]}
-        >
-          <Ionicons name="sparkles" size={size} color={c.ai} />
-        </Animated.View>
+        <AiMark size={size} state="thinking" decorative={Boolean(label)} />
       )}
       {label ? <Text style={[type.callout, { color: c.muted, textAlign: "center" }]}>{label}</Text> : null}
     </View>

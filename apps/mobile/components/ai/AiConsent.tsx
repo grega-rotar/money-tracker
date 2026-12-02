@@ -3,6 +3,7 @@ import { StyleSheet, Text, View } from "react-native";
 import { useAiConsent } from "../../lib/queries";
 import { useColors } from "../../lib/theme";
 import { type } from "../../lib/tokens";
+import { AiMark } from "../brand/AiMark";
 import { Badge } from "../Badge";
 import { Button, Card, ErrorText } from "../ui";
 
@@ -19,7 +20,7 @@ export function AiConsent({ title, onAllowed, onNotNow }: { title: string; onAll
   return (
     <Card testID="ai-consent" style={{ backgroundColor: c.aiSoft }}>
       <View style={styles.row}>
-        <Ionicons name="sparkles" size={20} color={c.ai} />
+        <AiMark size={24} decorative />
         <Text accessibilityRole="header" style={[type.headline, { color: c.text, flex: 1 }]}>
           {title}
         </Text>

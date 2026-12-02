@@ -9,6 +9,7 @@ import { Platform, StyleSheet, Text, View } from "react-native";
 import Animated, { ZoomIn } from "react-native-reanimated";
 import { AiConsent } from "../components/ai/AiConsent";
 import { Badge } from "../components/Badge";
+import { AiMark } from "../components/brand/AiMark";
 import { BottomSheet } from "../components/BottomSheet";
 import { CategoryGrid } from "../components/CategoryGrid";
 import { DropZone } from "../components/import/DropZone";
@@ -89,7 +90,7 @@ function Analysing({ fileName, fileType, onCancel }: { fileName: string; fileTyp
   }, []);
   return (
     <View testID="smart-import-analysing" style={styles.centre}>
-      <Thinking size={40} label="Reading your file…" />
+      <Thinking label="Reading your file…" />
       <View style={{ alignItems: "center", alignSelf: "stretch" }}>
         <FileChip name={fileName} fileType={fileType} />
       </View>
@@ -167,7 +168,7 @@ function Review({
           {`${plural(rows.length, "transaction")} found`}
         </Text>
         <View style={styles.badges}>
-          {docLine ? <Badge label={docLine} tone="ai" icon="sparkles" /> : null}
+          {docLine ? <Badge label={docLine} tone="ai" art={<AiMark size={14} decorative />} /> : null}
           {toCheck ? <Badge label={`${toCheck} to check`} tone="warning" /> : null}
           {dupes ? <Badge label={`${dupes} already added`} /> : null}
           {transfers ? <Badge label={plural(transfers, "transfer")} /> : null}
@@ -186,7 +187,7 @@ function Review({
       <View style={{ gap: 8 }}>
         <View style={styles.badges}>
           <Text style={[type.caption, { color: c.muted }]}>Account</Text>
-          {chosen && chosen === detected ? <Badge label="Detected" tone="ai" icon="sparkles" /> : null}
+          {chosen && chosen === detected ? <Badge label="Detected" tone="ai" art={<AiMark size={14} decorative />} /> : null}
         </View>
         <AccountPills
           accounts={accounts}

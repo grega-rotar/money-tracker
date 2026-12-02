@@ -51,8 +51,8 @@ const light = {
   ai: "#A21CAF",
   aiSoft: "#FBEAFE",
   /** AiMark gradient and gradient border only. */
-  aiFrom: "#C026D3",
-  aiTo: "#5B3DF5",
+  aiFrom: "#06B6D4",
+  aiTo: "#6D5DFC",
   /** Disabled labels (exempt from the contrast guard, WCAG 1.4.3). */
   disabledText: "#8F89B8",
   /** Reserved; disabled chunky pressables render no lip. */
@@ -110,8 +110,8 @@ const dark: typeof light = {
   transfer: "#8A8F98",
   ai: "#E879F9",
   aiSoft: "#2A1840",
-  aiFrom: "#E879F9",
-  aiTo: "#8B73FF",
+  aiFrom: "#22D3EE",
+  aiTo: "#8B7BFF",
   disabledText: "#6E6A99",
   disabledLip: "#2E2870",
   clinkInk: "#111418",

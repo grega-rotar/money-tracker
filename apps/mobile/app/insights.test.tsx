@@ -137,6 +137,67 @@ describe("Insights screen", () => {
     expect(screen.queryByTestId("insights-tips")).toBeNull();
   });
 
+  it("marks the thinking state with a thinking AiMark inside the labelled progressbar", async () => {
+    routes({ status: 202, body: { status: "pending", month: "2026-11" } });
+    await renderWithClient(<InsightsScreen />);
+    const thinking = await screen.findByTestId("insights-thinking");
+    expect(within(thinking).getByTestId("ai-mark-thinking", { includeHiddenElements: true })).toBeTruthy();
+    expect(screen.getByRole("progressbar", { name: "Looking at your month…" })).toBeOnTheScreen();
+  });
+
+  it("heads the ready summary with a decorative idle AiMark and the AI badge", async () => {
+    routes(READY);
+    await renderWithClient(<InsightsScreen />);
+    const summary = await screen.findByTestId("insights-summary");
+    expect(within(summary).getByTestId("ai-mark-idle", { includeHiddenElements: true })).toBeTruthy();
+    const mark = within(summary).getByTestId("ai-mark", { includeHiddenElements: true });
+    expect(mark.props.accessible).toBe(false);
+    expect(mark.props.style).toMatchObject({ width: 20, height: 20 });
+    expect(within(summary).getAllByText("AI")).toHaveLength(1);
+  });
+
+  it("puts an AiMark labelled AI in the 36 px answer avatar", async () => {
+    routes(READY, { "POST /api/insights/ask": { status: 200, body: { answer: "Eating out grew the most.", categories: [] } } });
+    await renderWithClient(<InsightsScreen />);
+    await fireEvent.press(await screen.findByRole("button", { name: "Where can I save?" }));
+    await screen.findByTestId("ask-answer");
+    const mark = screen.getByRole("image", { name: "AI" });
+    expect(mark.props.testID).toBe("ai-mark");
+    expect(mark.props.style).toMatchObject({ width: 28, height: 28 });
+  });
+
+  it("the unavailable and empty states show an AiMark 56 labelled AI", async () => {
+    mockFetch({ "GET /api/ai/status": { status: 200, body: { ...AI_ON, enabled: false } } });
+    await renderWithClient(<InsightsScreen />);
+    await screen.findByText("Insights aren't available right now.");
+    expect(screen.getByRole("image", { name: "AI" }).props.style).toMatchObject({ width: 56, height: 56 });
+    expect(screen.getByTestId("ai-mark-idle", { includeHiddenElements: true })).toBeTruthy();
+  });
+
+  it("AI_UNAVAILABLE shows the AiMark empty state", async () => {
+    routes({ status: 503, body: { error: "AI is unavailable", code: "AI_UNAVAILABLE" } });
+    await renderWithClient(<InsightsScreen />);
+    await screen.findByText("Insights aren't available right now.");
+    expect(screen.getByRole("image", { name: "AI" }).props.testID).toBe("ai-mark");
+  });
+
+  it("an empty month shows the AiMark empty state", async () => {
+    routes({ status: 200, body: { status: "empty", month: "2026-11" } });
+    await renderWithClient(<InsightsScreen />);
+    await screen.findByText("Not enough transactions in November 2026 yet.");
+    expect(screen.getByRole("image", { name: "AI" }).props.testID).toBe("ai-mark");
+  });
+
+  it("the consent card leads with a decorative AiMark 24", async () => {
+    routes(READY, { "GET /api/ai/status": { status: 200, body: { ...AI_ON, consented: false } } });
+    await renderWithClient(<InsightsScreen />);
+    const card = await screen.findByTestId("ai-consent");
+    const mark = within(card).getByTestId("ai-mark", { includeHiddenElements: true });
+    expect(mark.props.accessible).toBe(false);
+    expect(mark.props.style).toMatchObject({ width: 24, height: 24 });
+    expect(within(card).queryAllByLabelText("AI")).toHaveLength(0);
+  });
+
   it("explains an empty month", async () => {
     routes({ status: 200, body: { status: "empty", month: "2026-11" } });
     await renderWithClient(<InsightsScreen />);

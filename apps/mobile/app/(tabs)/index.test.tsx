@@ -65,6 +65,24 @@ describe("Home tab", () => {
     expect(bar.children.indexOf(logo)).toBeLessThan(bar.children.indexOf(greeting));
   });
 
+  it("marks the AI entry points with decorative AiMarks when AI is on", async () => {
+    mockFetch({
+      "GET /api/summary": { status: 200, body: NOVEMBER },
+      "GET /api/ai/status": { status: 200, body: { enabled: true, consented: false, limits: { importsPerDay: 20, asksPerDay: 30, refreshesPerDay: 10 } } },
+    });
+    await renderWithClient(<HomeScreen />);
+    await screen.findByText("Spent €1,200.30");
+    const hidden = { includeHiddenElements: true } as const;
+    const header = within(await screen.findByRole("button", { name: "Insights" })).getByTestId("ai-mark", hidden);
+    expect(header.props).toMatchObject({ accessible: false, importantForAccessibility: "no-hide-descendants", style: { width: 22, height: 22 } });
+    const quick = within(screen.getByRole("button", { name: "See insights" })).getByTestId("ai-mark", hidden);
+    expect(quick.props).toMatchObject({ accessible: false, style: { width: 28, height: 28 } });
+    expect(within(quick).getByTestId("ai-mark-idle", hidden)).toBeTruthy();
+    expect(within(screen.getByRole("button", { name: "See insights" })).getByText("Insights")).toBeOnTheScreen();
+    // Every Home AiMark sits next to text, so none announces "AI".
+    expect(screen.queryAllByLabelText("AI")).toHaveLength(0);
+  });
+
   it("tags the spent total text node home-spent", async () => {
     mockFetch({ "GET /api/summary": { status: 200, body: NOVEMBER } });
     await renderWithClient(<HomeScreen />);

@@ -388,8 +388,12 @@ export function LinkText({ children, onPress, align }: { children: ReactNode; on
   );
 }
 
+/** An Ionicon or custom `art` (e.g. a decorative `AiMark`) in the icon slot, never both. */
+export type IconOrArt = { icon: IoniconName; art?: never } | { art: ReactNode; icon?: never };
+
 export function IconButton({
   icon,
+  art,
   accessibilityLabel,
   onPress,
   variant = "soft",
@@ -397,8 +401,7 @@ export function IconButton({
   iconColor,
   disabled,
   testID,
-}: {
-  icon: IoniconName;
+}: IconOrArt & {
   accessibilityLabel: string;
   onPress: () => void;
   variant?: "soft" | "plain" | "primary";
@@ -430,7 +433,7 @@ export function IconButton({
       faceStyle={[styles.iconFace, { width: size, minHeight: size, backgroundColor: face }]}
       pressedFaceStyle={variant === "plain" ? { backgroundColor: c.surface3 } : null}
     >
-      <Ionicons name={icon} size={Math.round(size / 2)} color={fg} />
+      {art ?? <Ionicons name={icon!} size={Math.round(size / 2)} color={fg} />}
     </Chunky>
   );
 }

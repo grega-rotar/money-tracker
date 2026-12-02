@@ -1,4 +1,4 @@
-import { fireEvent, screen } from "@testing-library/react-native";
+import { fireEvent, screen, within } from "@testing-library/react-native";
 import { router } from "expo-router";
 import HomeScreen from "../../app/(tabs)/index";
 import { mockFetch } from "../../test/mock-fetch";
@@ -34,7 +34,7 @@ const SUMMARY = {
 describe("AI entry points", () => {
   beforeEach(() => jest.clearAllMocks());
 
-  it("Home shows no insights card, sparkles, Upload or Insights when AI is off", async () => {
+  it("Home shows no insights card, AI mark, Upload or Insights when AI is off", async () => {
     mockFetch({
       "GET /api/summary": { status: 200, body: SUMMARY },
       "GET /api/ai/status": { status: 200, body: { ...AI_ON, enabled: false } },
@@ -45,6 +45,7 @@ describe("AI entry points", () => {
     expect(screen.queryByRole("button", { name: "Insights" })).toBeNull();
     expect(screen.queryByRole("button", { name: "Upload a statement or receipt" })).toBeNull();
     expect(screen.queryByRole("button", { name: "See insights" })).toBeNull();
+    expect(screen.queryByTestId("ai-mark", { includeHiddenElements: true })).toBeNull();
     expect(screen.getByRole("button", { name: "Import CSV" })).toBeOnTheScreen();
   });
 
@@ -58,6 +59,17 @@ describe("AI entry points", () => {
     expect(await screen.findByText("Eating out is up this month")).toBeOnTheScreen();
     expect(screen.getByText("Cook twice a week")).toBeOnTheScreen();
     expect(screen.getByRole("button", { name: "Upload a statement or receipt" })).toBeOnTheScreen();
+    // The header Insights button and the See insights quick action hold a decorative AiMark (22 and 28).
+    const hidden = { includeHiddenElements: true } as const;
+    const header = within(screen.getByRole("button", { name: "Insights" })).getByTestId("ai-mark", hidden);
+    expect(header.props).toMatchObject({ accessible: false, style: { width: 22, height: 22 } });
+    const quick = within(screen.getByRole("button", { name: "See insights" })).getByTestId("ai-mark", hidden);
+    expect(quick.props).toMatchObject({ accessible: false, style: { width: 28, height: 28 } });
+    // The card head: a decorative idle AiMark 18 beside the AI badge.
+    const head = within(screen.getByTestId("insights-card")).getByTestId("ai-mark", hidden);
+    expect(head.props).toMatchObject({ accessible: false, style: { width: 18, height: 18 } });
+    expect(within(head).getByTestId("ai-mark-idle", hidden)).toBeTruthy();
+    expect(screen.queryAllByLabelText("AI")).toHaveLength(0);
     await fireEvent.press(screen.getByTestId("insights-card"));
     expect(router.push).toHaveBeenCalledWith({ pathname: "/insights", params: { month: "2026-11" } });
   });
@@ -96,5 +108,7 @@ describe("AI entry points", () => {
     });
     await renderWithClient(<InsightsCard month="2026-11" />);
     expect(await screen.findByText("Looking at your month…")).toBeOnTheScreen();
+    const bar = screen.getByRole("progressbar", { name: "Looking at your month…" });
+    expect(within(bar).getByTestId("ai-mark-thinking", { includeHiddenElements: true })).toBeTruthy();
   });
 });

@@ -155,12 +155,18 @@ describe("Smart import", () => {
     await fireEvent.press(await screen.findByRole("radio", { name: "Revolut EUR" }));
     await fireEvent.press(screen.getByRole("button", { name: "Choose a file" }));
     expect(await screen.findByTestId("smart-import-analysing")).toBeOnTheScreen();
+    expect(within(screen.getByTestId("smart-import-analysing")).getByTestId("ai-mark-thinking", { includeHiddenElements: true })).toBeTruthy();
+    expect(screen.getByRole("progressbar", { name: "Reading your file…" })).toBeOnTheScreen();
     const post = calls.find((c) => c.method === "POST" && c.path === "/api/imports/smart")!;
     expect((post.body as FormData).get("accountId")).toBe("acc-eur");
 
     // Step 3: review after the next poll. Unsure and uncategorised rows are "to check".
     expect(await screen.findByTestId("smart-import-review", {}, { timeout: 6000 })).toBeOnTheScreen();
     expect(screen.getByText("4 transactions found")).toBeOnTheScreen();
+    // The document line and Detected badges lead with a decorative AiMark 14, not an Ionicon.
+    const badgeMarks = screen.getAllByTestId("ai-mark", { includeHiddenElements: true });
+    expect(badgeMarks.length).toBeGreaterThanOrEqual(1);
+    for (const m of badgeMarks) expect(m.props).toMatchObject({ accessible: false, style: { width: 14, height: 14 } });
     expect(screen.getByText("2 to check")).toBeOnTheScreen();
     expect(screen.getAllByTestId("smart-import-row")).toHaveLength(2);
     expect(screen.getAllByTestId("confidence-badge")).toHaveLength(2);

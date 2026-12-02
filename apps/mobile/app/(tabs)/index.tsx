@@ -4,6 +4,7 @@ import { useQuery } from "@tanstack/react-query";
 import { router, useLocalSearchParams } from "expo-router";
 import { StyleSheet, Text, View } from "react-native";
 import { BalanceHeader, spendDelta, StatPill } from "../../components/BalanceHeader";
+import { AiMark } from "../../components/brand/AiMark";
 import { Logo } from "../../components/brand/Logo";
 import { CategoryChart } from "../../components/CategoryChart";
 import { InsightsCard } from "../../components/insights/InsightsCard";
@@ -11,9 +12,8 @@ import { MonthSwitcher } from "../../components/MonthSwitcher";
 import { FadeIn, PressableScale } from "../../components/motion";
 import { Banner, EmptyState, InlineRetry, SkeletonBlock, SkeletonCard } from "../../components/States";
 import { TrendChart } from "../../components/TrendChart";
-import { Button, Card, IconButton, Screen, SectionLabel } from "../../components/ui";
+import { Button, Card, IconButton, Screen, SectionLabel, type IconOrArt } from "../../components/ui";
 import { api } from "../../lib/api";
-import type { IoniconName } from "../../lib/category-style";
 import { useAiStatus, useBankConnections, useCategories } from "../../lib/queries";
 import { useColors } from "../../lib/theme";
 import { space, type } from "../../lib/tokens";
@@ -24,14 +24,14 @@ function greeting(): string {
   return h < 5 ? "Good evening" : h < 12 ? "Good morning" : h < 18 ? "Good afternoon" : "Good evening";
 }
 
-function QuickAction({
+export function QuickAction({
   icon,
+  art,
   label,
   accessibilityLabel,
   onPress,
   iconColor,
-}: {
-  icon: IoniconName;
+}: IconOrArt & {
   label: string;
   accessibilityLabel: string;
   onPress: () => void;
@@ -41,7 +41,7 @@ function QuickAction({
   return (
     <PressableScale accessibilityRole="button" accessibilityLabel={accessibilityLabel} onPress={onPress} scaleTo={0.94} style={styles.action}>
       <View style={[styles.actionCircle, { backgroundColor: c.surface2 }]}>
-        <Ionicons name={icon} size={26} color={iconColor ?? c.text} />
+        {art ?? <Ionicons name={icon!} size={26} color={iconColor ?? c.text} />}
       </View>
       <Text style={[type.caption, { color: c.text, fontWeight: "600" }]}>{label}</Text>
     </PressableScale>
@@ -75,7 +75,7 @@ export default function HomeScreen() {
       <View style={styles.topBar}>
         <Logo size={28} variant="mark" decorative />
         <Text style={[type.callout, { color: c.muted, flex: 1 }]}>{greeting()}</Text>
-        {ai.available ? <IconButton icon="sparkles" iconColor={c.ai} accessibilityLabel="Insights" onPress={insights} /> : null}
+        {ai.available ? <IconButton art={<AiMark size={22} decorative />} accessibilityLabel="Insights" onPress={insights} /> : null}
       </View>
       <MonthSwitcher month={month} onChange={setMonth} />
 
@@ -131,7 +131,7 @@ export default function HomeScreen() {
             {ai.available ? (
               <>
                 <QuickAction icon="cloud-upload-outline" label="Upload" accessibilityLabel="Upload a statement or receipt" onPress={upload} />
-                <QuickAction icon="sparkles" label="Insights" accessibilityLabel="See insights" onPress={insights} iconColor={c.ai} />
+                <QuickAction art={<AiMark size={28} decorative />} label="Insights" accessibilityLabel="See insights" onPress={insights} />
               </>
             ) : (
               <>

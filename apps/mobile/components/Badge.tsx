@@ -1,4 +1,5 @@
 import Ionicons from "@expo/vector-icons/Ionicons";
+import type { ReactNode } from "react";
 import { StyleSheet, Text, View } from "react-native";
 import type { IoniconName } from "../lib/category-style";
 import { palette, useColors, type Colors } from "../lib/theme";
@@ -28,12 +29,15 @@ export function toneColors(tone: BadgeTone, c: Colors): { bg: string; fg: string
   }
 }
 
-export function Badge({ label, tone = "neutral", icon, testID }: { label: string; tone?: BadgeTone; icon?: IoniconName; testID?: string }) {
+/** A leading Ionicon or custom `art` (e.g. `<AiMark size={14} decorative />`), never both. */
+type BadgeLead = { icon?: IoniconName; art?: never } | { art?: ReactNode; icon?: never };
+
+export function Badge({ label, tone = "neutral", icon, art, testID }: { label: string; tone?: BadgeTone; testID?: string } & BadgeLead) {
   const c = useColors();
   const { bg, fg } = toneColors(tone, c);
   return (
     <View testID={testID} style={[styles.badge, { backgroundColor: bg }]}>
-      {icon ? <Ionicons name={icon} size={12} color={fg} /> : null}
+      {art ?? (icon ? <Ionicons name={icon} size={12} color={fg} /> : null)}
       <Text numberOfLines={1} maxFontSizeMultiplier={type.badge.maxFontSizeMultiplier} style={[type.badge, { color: fg }]}>
         {label}
       </Text>

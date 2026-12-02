@@ -1,4 +1,5 @@
-import { fireEvent, render, screen } from "@testing-library/react-native";
+import Ionicons from "@expo/vector-icons/Ionicons";
+import { fireEvent, render, screen, within } from "@testing-library/react-native";
 import * as Haptics from "expo-haptics";
 import { PixelRatio, StyleSheet, Text } from "react-native";
 import { AnimatedAmount } from "./AnimatedAmount";
@@ -11,6 +12,10 @@ import { BADGE_TONES, Badge, toneColors, type BadgeTone } from "./Badge";
 import { Fab } from "./Fab";
 import { Pill } from "./Pill";
 import { Button, Card, IconButton, TextField, ThemedSwitch, type ButtonVariant } from "./ui";
+import { QuickAction } from "../app/(tabs)/index";
+import { SettingRow } from "../app/(tabs)/settings";
+import { AiMark } from "./brand/AiMark";
+import { EmptyState } from "./States";
 
 const CATEGORIES = [
   { id: "c1", name: "Groceries", icon: "cart", color: "#008a17" },
@@ -371,5 +376,64 @@ describe("ThemedSwitch", () => {
   it("is 40% opaque when disabled", async () => {
     await render(<ThemedSwitch accessibilityLabel="Haptics" value={false} disabled onValueChange={jest.fn()} />);
     expect(StyleSheet.flatten(screen.getByRole("switch", { name: "Haptics" }).props.style).opacity).toBe(0.4);
+  });
+});
+
+describe("art slots (UI-004)", () => {
+  const hidden = { includeHiddenElements: true } as const;
+  type Host = { type: unknown; props: Record<string, unknown>; children: (Host | string)[] };
+  /** Rendered Ionicons: host Text nodes in the `ionicons` font, with their glyph. */
+  const ionicons = (node: Host = screen.root as unknown as Host): string[] => {
+    const own =
+      node.type === "Text" && /ionicons/i.test(String(StyleSheet.flatten(node.props.style as never)?.fontFamily ?? ""))
+        ? [node.children.join("")]
+        : [];
+    return own.concat(...node.children.filter((c): c is Host => typeof c !== "string").map((c) => ionicons(c)));
+  };
+  const noIonicon = () => expect(ionicons()).toHaveLength(0);
+
+  it("IconButton renders art in the icon slot instead of an Ionicon", async () => {
+    await render(<IconButton testID="ib" art={<AiMark />} accessibilityLabel="Insights" onPress={jest.fn()} />);
+    expect(within(screen.getByTestId("ib-face")).getByTestId("ai-mark", hidden)).toBeTruthy();
+    noIonicon();
+  });
+
+  it("QuickAction renders art in its circle instead of an Ionicon", async () => {
+    await render(<QuickAction art={<AiMark />} label="Insights" accessibilityLabel="See insights" onPress={jest.fn()} />);
+    expect(within(screen.getByRole("button", { name: "See insights" })).getByTestId("ai-mark", hidden)).toBeTruthy();
+    noIonicon();
+  });
+
+  it("SettingRow renders art in its icon tile instead of an Ionicon (chevron aside)", async () => {
+    await render(<SettingRow art={<AiMark />} tone="ai" label="Smart import" onPress={jest.fn()} />);
+    const row = screen.getByRole("button", { name: "Smart import" });
+    expect(within(row).getByTestId("ai-mark", hidden)).toBeTruthy();
+    // The only Ionicon left is the trailing chevron.
+    expect(ionicons()).toHaveLength(1);
+    expect(ionicons()[0]).toBe(String.fromCodePoint(Ionicons.glyphMap["chevron-forward"] as number));
+  });
+
+  it("the Ionicon detector sees an icon when one is given", async () => {
+    await render(<IconButton testID="ib" icon="refresh" accessibilityLabel="Refresh" onPress={jest.fn()} />);
+    expect(ionicons()).toHaveLength(1);
+    expect(screen.queryByTestId("ai-mark", hidden)).toBeNull();
+  });
+
+  it("Badge renders art instead of an Ionicon", async () => {
+    await render(<Badge testID="bd" label="Detected" tone="ai" art={<AiMark size={14} decorative />} />);
+    expect(within(screen.getByTestId("bd")).getByTestId("ai-mark", hidden)).toBeTruthy();
+    noIonicon();
+  });
+
+  it("EmptyState renders art in place of the icon circle", async () => {
+    await render(<EmptyState art={<AiMark size={56} />} message="Insights aren't available right now." />);
+    expect(screen.getByTestId("ai-mark")).toBeTruthy();
+    noIonicon();
+  });
+
+  it("Badge ai announces once: one AI text, no AI label", async () => {
+    await render(<Badge tone="ai" label="AI" art={<AiMark size={14} decorative />} />);
+    expect(screen.getAllByText("AI")).toHaveLength(1);
+    expect(screen.queryAllByLabelText("AI")).toHaveLength(0);
   });
 });

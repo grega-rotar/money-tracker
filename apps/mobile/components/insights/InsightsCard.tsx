@@ -6,6 +6,7 @@ import { useAiStatus, useInsights } from "../../lib/queries";
 import { useColors } from "../../lib/theme";
 import { type } from "../../lib/tokens";
 import { Badge } from "../Badge";
+import { AiMark } from "../brand/AiMark";
 import { FadeIn, Thinking } from "../motion";
 import { SkeletonCard } from "../States";
 import { Card } from "../ui";
@@ -14,7 +15,7 @@ function CardHead() {
   const c = useColors();
   return (
     <View style={styles.row}>
-      <Ionicons name="sparkles" size={16} color={c.ai} />
+      <AiMark size={18} decorative />
       <Text style={[type.overline, { color: c.ai, flex: 1 }]}>Insights</Text>
       <Badge label="AI" tone="ai" />
     </View>
@@ -75,7 +76,7 @@ export function InsightsCard({ month }: { month: string }) {
   if (data.status === "pending") {
     return (
       <Card testID="insights-card" style={[tint, styles.thinking]}>
-        <Thinking size={20} label="Looking at your month…" />
+        <Thinking size={40} label="Looking at your month…" />
       </Card>
     );
   }
