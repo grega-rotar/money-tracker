@@ -10,6 +10,7 @@ import * as SplashScreen from "expo-splash-screen";
 import { StatusBar } from "expo-status-bar";
 import { useEffect, useState } from "react";
 import { Platform, View } from "react-native";
+import { GestureHandlerRootView } from "react-native-gesture-handler";
 import { ToastProvider } from "../components/Toast";
 import { authClient } from "../lib/auth-client";
 import { durations, useMotionEnabled } from "../lib/motion";
@@ -140,18 +141,21 @@ export default function RootLayout() {
   const theme = useNavigationTheme();
   const fontsReady = useFontsReady();
   const scheme = useScheme();
+  // Swipeable transaction rows need the gesture root above everything (PRD §9).
   return (
-    <ThemeProvider value={theme}>
-      <QueryClientProvider client={queryClient}>
-        <ToastProvider>
-          <StatusBar style="auto" />
-          {fontsReady ? (
-            <RootNavigator />
-          ) : (
-            <View testID="root-navigator-pending" style={{ flex: 1, backgroundColor: palettes[scheme].background }} />
-          )}
-        </ToastProvider>
-      </QueryClientProvider>
-    </ThemeProvider>
+    <GestureHandlerRootView testID="gesture-root" style={{ flex: 1 }}>
+      <ThemeProvider value={theme}>
+        <QueryClientProvider client={queryClient}>
+          <ToastProvider>
+            <StatusBar style="auto" />
+            {fontsReady ? (
+              <RootNavigator />
+            ) : (
+              <View testID="root-navigator-pending" style={{ flex: 1, backgroundColor: palettes[scheme].background }} />
+            )}
+          </ToastProvider>
+        </QueryClientProvider>
+      </ThemeProvider>
+    </GestureHandlerRootView>
   );
 }

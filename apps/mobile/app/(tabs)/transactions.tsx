@@ -42,6 +42,27 @@ export function dayTotal(items: Transaction[]): string | null {
   );
 }
 
+/**
+ * Ids that were not in the previous render of the same list (same filters, same number of
+ * pages), so a row added elsewhere pops in (PRD UI-009b). The first load, a filter or month
+ * change and Load more mark nothing.
+ */
+function useNewIds(ids: string[], listKey: string): ReadonlySet<string> {
+  const sig = ids.join(",");
+  const [seen, setSeen] = useState<{ key: string; sig: string; ids: ReadonlySet<string>; fresh: ReadonlySet<string> }>(() => ({
+    key: listKey,
+    sig,
+    ids: new Set(ids),
+    fresh: NO_IDS,
+  }));
+  if (seen.key === listKey && seen.sig === sig) return seen.fresh;
+  // The list changed since the last render: remember it (React's "adjust state while rendering").
+  const fresh = seen.key === listKey && seen.ids.size > 0 ? new Set(ids.filter((id) => !seen.ids.has(id))) : NO_IDS;
+  setSeen({ key: listKey, sig, ids: new Set(ids), fresh });
+  return fresh;
+}
+const NO_IDS: ReadonlySet<string> = new Set();
+
 const DELETE_DELAY = 5000;
 type Page = { items: Transaction[]; nextCursor: string | null };
 
@@ -182,6 +203,10 @@ export default function TransactionsScreen() {
   });
 
   const items = (query.data?.pages.flatMap((p) => p.items) ?? []).filter((t) => !hidden.has(t.id));
+  const newIds = useNewIds(
+    items.map((t) => t.id),
+    JSON.stringify([month, category, account, q, query.data?.pages.length ?? 0]),
+  );
   const add = () => router.push({ pathname: "/transaction/new", params: { month } });
   const setMonth = (m: string) => router.setParams({ month: m });
   const clearSearch = () => {
@@ -306,6 +331,9 @@ export default function TransactionsScreen() {
                         setActionsFor(t);
                       }}
                       onContextMenu={() => setActionsFor(t)}
+                      onChangeCategory={() => setCategoryFor(t)}
+                      onDelete={() => deleteLater(t)}
+                      isNew={newIds.has(t.id)}
                     />
                   </FadeIn>
                 );

@@ -2,10 +2,17 @@ import { QueryClient } from "@tanstack/react-query";
 import { act, fireEvent, screen, within } from "@testing-library/react-native";
 import * as Haptics from "expo-haptics";
 import { AppState, type AppStateStatus } from "react-native";
+import { MotionOverride } from "../../lib/motion";
 import { ANA_CATEGORIES, anaNovember, categoryId } from "../../test/ana-november";
 import { mockFetch, type FetchCall } from "../../test/mock-fetch";
 import { renderWithClient } from "../../test/render";
 import TransactionsScreen from "./transactions";
+
+// Swipe panes render open and pressable (Jest cannot drive the pan; see test/swipeable-mock.tsx).
+jest.mock("react-native-gesture-handler/ReanimatedSwipeable", () => {
+  const { MockSwipeable } = jest.requireActual("../../test/swipeable-mock");
+  return { __esModule: true, default: MockSwipeable };
+});
 
 let mockParams: Record<string, string> = {};
 jest.mock("expo-router", () => ({
@@ -106,8 +113,9 @@ async function openActions(description: string) {
 }
 
 async function deleteRow(description: string) {
-  await openActions(description);
-  await fireEvent.press(screen.getByRole("button", { name: "Delete" }));
+  const sheet = await openActions(description);
+  // Scoped to the sheet: every row's swipe pane is also a "Delete" button (UI-009b).
+  await fireEvent.press(within(sheet).getByRole("button", { name: "Delete" }));
 }
 
 async function renderNovember() {
@@ -150,8 +158,8 @@ describe("Transactions row actions (UI-009a)", () => {
     const bankRows = anaNovember().map((t) => (t.description === "Starbucks" ? { ...t, source: "bank" as const } : t));
     mockNovember({ "GET /api/transactions": { status: 200, body: { items: bankRows, nextCursor: null } } });
     await renderNovember();
-    await openActions("Starbucks");
-    expect(screen.queryByRole("button", { name: "Delete" })).toBeNull();
+    const sheet = await openActions("Starbucks");
+    expect(within(sheet).queryByRole("button", { name: "Delete" })).toBeNull();
   });
 
   it("a right-click (web context menu) opens the same sheet and stops the browser menu", async () => {
@@ -285,5 +293,159 @@ describe("Transactions undoable delete (UI-009a)", () => {
     expect(deletes(calls)).toEqual([{ method: "DELETE", path: `/api/transactions/${idOf("Starbucks")}`, body: undefined }]);
     await act(async () => jest.advanceTimersByTime(6000));
     expect(deletes(calls)).toHaveLength(1);
+  });
+});
+
+/* ------------------------------------------------------------------ */
+/* UI-009b: swipe panes, screen-reader actions and new-row flash        */
+/* ------------------------------------------------------------------ */
+
+const paneOf = (description: string, pane: "swipe-delete" | "swipe-category") =>
+  within(screen.getAllByTestId("swipeable-row").find((s) => within(s).queryByText(description))!).queryByTestId(pane);
+
+describe("Transactions swipe and screen-reader actions (UI-009b)", () => {
+  beforeEach(() => {
+    jest.clearAllMocks();
+    jest.useFakeTimers();
+  });
+  afterEach(() => {
+    jest.useRealTimers();
+    jest.restoreAllMocks();
+  });
+
+  it("swipe-delete runs the deferred delete: row hidden, Undo toast, warning, DELETE only at 5000 ms", async () => {
+    const calls = mockNovember();
+    await renderNovember();
+    expect(rows()).toHaveLength(20);
+    await fireEvent.press(paneOf("Market stall", "swipe-delete")!);
+    expect(rows()).toHaveLength(19);
+    expect(within(screen.getByTestId("toast")).getByText("Transaction deleted")).toBeOnTheScreen();
+    expect(within(screen.getByTestId("toast")).getByRole("button", { name: "Undo" })).toBeOnTheScreen();
+    expect(Haptics.notificationAsync).toHaveBeenCalledWith(Haptics.NotificationFeedbackType.Warning);
+    expect(deletes(calls)).toEqual([]);
+    await act(async () => jest.advanceTimersByTime(5000));
+    expect(deletes(calls)).toEqual([{ method: "DELETE", path: `/api/transactions/${idOf("Market stall")}`, body: undefined }]);
+  });
+
+  it("swipe-delete then Undo restores the row and never sends a DELETE", async () => {
+    const calls = mockNovember();
+    await renderNovember();
+    await fireEvent.press(paneOf("Market stall", "swipe-delete")!);
+    await fireEvent.press(screen.getByRole("button", { name: "Undo" }));
+    expect(rows()).toHaveLength(20);
+    await act(async () => jest.advanceTimersByTime(6000));
+    expect(deletes(calls)).toEqual([]);
+  });
+
+  it("swipe-category opens Pick a category", async () => {
+    mockNovember();
+    await renderNovember();
+    await fireEvent.press(paneOf("Market stall", "swipe-category")!);
+    expect(within(screen.getByTestId("category-sheet")).getByText("Pick a category")).toBeOnTheScreen();
+  });
+
+  it("bank rows have no swipe-delete pane", async () => {
+    const bankRows = anaNovember().map((t) => (t.description === "Starbucks" ? { ...t, source: "bank" as const } : t));
+    mockNovember({ "GET /api/transactions": { status: 200, body: { items: bankRows, nextCursor: null } } });
+    await renderNovember();
+    expect(paneOf("Starbucks", "swipe-delete")).toBeNull();
+    expect(paneOf("Starbucks", "swipe-category")).not.toBeNull();
+    expect(paneOf("Market stall", "swipe-delete")).not.toBeNull();
+  });
+
+  it("every row has Edit, Change category and Delete screen-reader actions (no Delete on bank rows)", async () => {
+    const bankRows = anaNovember().map((t) => (t.description === "Starbucks" ? { ...t, source: "bank" as const } : t));
+    mockNovember({ "GET /api/transactions": { status: 200, body: { items: bankRows, nextCursor: null } } });
+    await renderNovember();
+    const all = [
+      { name: "edit", label: "Edit" },
+      { name: "changeCategory", label: "Change category" },
+      { name: "delete", label: "Delete" },
+    ];
+    for (const r of rows()) {
+      const bank = within(r).getByTestId("transaction-description").props.children === "Starbucks";
+      expect(r.props.accessibilityActions).toEqual(bank ? all.slice(0, 2) : all);
+    }
+  });
+
+  it("the screen-reader delete action runs the deferred delete", async () => {
+    const calls = mockNovember();
+    await renderNovember();
+    await fireEvent(rowOf("Starbucks"), "accessibilityAction", { nativeEvent: { actionName: "delete" } });
+    expect(rows()).toHaveLength(19);
+    expect(screen.getByText("Transaction deleted")).toBeOnTheScreen();
+    expect(deletes(calls)).toEqual([]);
+    await act(async () => jest.advanceTimersByTime(5000));
+    expect(deletes(calls)).toHaveLength(1);
+  });
+
+  it("the screen-reader changeCategory and edit actions open the picker and the transaction", async () => {
+    const { router } = jest.requireMock("expo-router") as { router: { push: jest.Mock } };
+    mockNovember();
+    await renderNovember();
+    await fireEvent(rowOf("Market stall"), "accessibilityAction", { nativeEvent: { actionName: "changeCategory" } });
+    expect(screen.getByTestId("category-sheet")).toBeOnTheScreen();
+    expect(screen.getByText("Pick a category")).toBeOnTheScreen();
+    await fireEvent(rowOf("Starbucks"), "accessibilityAction", { nativeEvent: { actionName: "edit" } });
+    expect(router.push).toHaveBeenCalledWith(`/transaction/${idOf("Starbucks")}`);
+  });
+});
+
+describe("Transactions new-row flash (UI-009b)", () => {
+  beforeEach(() => jest.useFakeTimers());
+  afterEach(() => jest.useRealTimers());
+
+  const COFFEE = { ...anaNovember()[0]!, id: "tx-new-coffee", description: "Coffee", amount: -450, date: "2026-11-30" };
+
+  async function renderWithNewRow(motion: boolean) {
+    let list = anaNovember();
+    mockNovember();
+    mockFetch({
+      ...base,
+      "GET /api/categories": { status: 200, body: { items: ANA_CATEGORIES } },
+      "GET /api/transactions": () => ({ status: 200, body: { items: list, nextCursor: null } }),
+    });
+    mockParams = { month: "2026-11" };
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    const { QueryClientProvider } = jest.requireActual("@tanstack/react-query");
+    const { ToastProvider } = jest.requireActual("../../components/Toast");
+    const { GestureHandlerRootView } = jest.requireActual("react-native-gesture-handler");
+    const { render } = jest.requireActual("@testing-library/react-native");
+    await render(
+      <GestureHandlerRootView style={{ flex: 1 }}>
+        <MotionOverride value={motion}>
+          <QueryClientProvider client={client}>
+            <ToastProvider>
+              <TransactionsScreen />
+            </ToastProvider>
+          </QueryClientProvider>
+        </MotionOverride>
+      </GestureHandlerRootView>,
+    );
+    await screen.findAllByTestId("transaction-row");
+    // The first load marks nothing as new.
+    expect(screen.queryByTestId("row-flash")).toBeNull();
+    list = [COFFEE, ...list];
+    await act(async () => client.invalidateQueries({ queryKey: ["transactions"] }));
+    // React Query hands results to React on a 0 ms timer.
+    await act(async () => jest.advanceTimersByTime(0));
+    // No findBy here: it advances the fake timers and would eat the 600 ms flash.
+    expect(screen.getByText("Coffee")).toBeOnTheScreen();
+  }
+
+  it("with motion, a row added since the last render flashes for 600 ms, only that row", async () => {
+    await renderWithNewRow(true);
+    const flashes = screen.getAllByTestId("row-flash");
+    expect(flashes).toHaveLength(1);
+    expect(within(rowOf("Coffee")).getByTestId("row-flash")).toBeOnTheScreen();
+    await act(async () => jest.advanceTimersByTime(599));
+    expect(screen.getByTestId("row-flash")).toBeOnTheScreen();
+    await act(async () => jest.advanceTimersByTime(1));
+    expect(screen.queryByTestId("row-flash")).toBeNull();
+  });
+
+  it("with motion off there is no row-flash", async () => {
+    await renderWithNewRow(false);
+    expect(screen.queryByTestId("row-flash")).toBeNull();
   });
 });

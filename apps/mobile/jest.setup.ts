@@ -1,3 +1,6 @@
+// Gesture handler: its official Jest setup (no native module; swipeables render their panes).
+import "react-native-gesture-handler/jestSetup";
+
 // In-memory replacement for expo-secure-store (no native module in Jest).
 jest.mock("expo-secure-store", () => {
   const store = new Map<string, string>();
@@ -45,3 +48,5 @@ jest.mock("expo-splash-screen", () => ({
   hideAsync: jest.fn(async () => true),
   setOptions: jest.fn(),
 }));
+// Worklets (used directly by gesture handler's ReanimatedSwipeable): its official mock.
+jest.mock("react-native-worklets", () => jest.requireActual("react-native-worklets/src/mock"));

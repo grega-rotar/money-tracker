@@ -38,7 +38,13 @@ module.exports = {
   useSharedValue: <T,>(value: T) => {
     const ref = useRef<{ value: T; set: (v: T) => void; get: () => T } | null>(null);
     if (!ref.current) {
-      const sv = { value, set: (v: T) => void (sv.value = v), get: () => sv.value };
+      const sv = {
+        value,
+        set: (v: T) => void (sv.value = v),
+        get: () => sv.value,
+        addListener: () => undefined,
+        removeListener: () => undefined,
+      };
       ref.current = sv;
     }
     return ref.current;
@@ -54,6 +60,18 @@ module.exports = {
   withDecay: (config: { velocity?: number }) => config?.velocity ?? 0,
   cancelAnimation: () => undefined,
   runOnJS: id,
+  useAnimatedReaction: () => undefined,
+  useAnimatedRef: () => ({ current: null }),
+  measure: () => null,
+  isSharedValue: (v: unknown) => typeof v === "object" && v !== null && "value" in v && "get" in v,
+  useDerivedValue: (fn: () => unknown) => ({ value: fn(), get: fn }),
+  interpolate: (x: number, input: number[], output: number[]) => {
+    const [i0, i1] = [input[0]!, input[input.length - 1]!];
+    const [o0, o1] = [output[0]!, output[output.length - 1]!];
+    const t = Math.min(1, Math.max(0, (x - i0) / (i1 - i0)));
+    return o0 + (o1 - o0) * t;
+  },
+  Extrapolation: { CLAMP: "clamp", EXTEND: "extend", IDENTITY: "identity" },
   Easing: { ...RNEasing, bezier: () => (t: number) => t, linear: (t: number) => t },
   ReduceMotion: { System: "system", Always: "always", Never: "never" },
   FadeOut: builder(),

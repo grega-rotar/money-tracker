@@ -112,6 +112,14 @@ describe("fonts and splash", () => {
     ]);
   });
 
+  it("wraps the whole app in GestureHandlerRootView (UI-009b)", async () => {
+    mockFetch({ "GET /api/auth/get-session": { status: 200, body: null } });
+    await renderRouter(routes, { initialUrl: "/" });
+    expect(await screen.findByText("Log in to Money Tracker")).toBeOnTheScreen();
+    const root = screen.getByTestId("gesture-root");
+    expect(root).toContainElement(screen.getByText("Log in to Money Tracker"));
+  });
+
   it("renders the navigator at once when the fonts are loaded", async () => {
     mockFetch({ "GET /api/auth/get-session": { status: 200, body: null } });
     await renderRouter(routes, { initialUrl: "/" });
