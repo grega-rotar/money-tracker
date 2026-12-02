@@ -27,6 +27,7 @@ export function BottomSheet({
   children,
   footer,
   testID,
+  titleLines,
 }: {
   visible: boolean;
   onClose: () => void;
@@ -34,6 +35,8 @@ export function BottomSheet({
   children: ReactNode;
   footer?: ReactNode;
   testID?: string;
+  /** Clamp the title to this many lines with an ellipsis (e.g. 1 for a transaction description). */
+  titleLines?: number;
 }) {
   const { colors: c, floating } = useTheme();
   const insets = useInsets();
@@ -97,7 +100,7 @@ export function BottomSheet({
           <View {...pan.panHandlers}>
             <View style={[styles.grabber, { backgroundColor: c.surface3 }]} />
             <View style={styles.header}>
-              <Text accessibilityRole="header" style={[type.title2, { color: c.text, flex: 1 }]}>
+              <Text accessibilityRole="header" numberOfLines={titleLines} ellipsizeMode="tail" style={[type.title2, { color: c.text, flex: 1 }]}>
                 {title}
               </Text>
               <IconButton icon="close" accessibilityLabel="Close" onPress={onClose} size={36} />

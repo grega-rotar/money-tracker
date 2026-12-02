@@ -1,17 +1,21 @@
-import { formatDayHeader, formatMoney, formatMonth, isValidMonth, monthOf } from "@money/core";
-import { useInfiniteQuery, useMutation, useQueryClient } from "@tanstack/react-query";
+import { formatDayHeader, formatMoney, formatMonth, formatSignedMoney, isValidMonth, monthOf } from "@money/core";
+import { useInfiniteQuery, useMutation, useQueryClient, type InfiniteData } from "@tanstack/react-query";
 import { router, useLocalSearchParams } from "expo-router";
-import { useEffect, useRef, useState } from "react";
-import { StyleSheet, Text, View, type NativeScrollEvent, type NativeSyntheticEvent } from "react-native";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { AppState, StyleSheet, Text, View, type NativeScrollEvent, type NativeSyntheticEvent } from "react-native";
+import { BottomSheet } from "../../components/BottomSheet";
+import { CategoryGrid } from "../../components/CategoryGrid";
 import { Fab } from "../../components/Fab";
 import { MonthSwitcher } from "../../components/MonthSwitcher";
 import { FadeIn } from "../../components/motion";
 import { AccountPills, CategoryFilterBar } from "../../components/Pill";
+import { RowActionsSheet } from "../../components/RowActionsSheet";
 import { EmptyState, InlineRetry, SkeletonRows } from "../../components/States";
 import { TransactionRow } from "../../components/TransactionRow";
 import { Button, IconButton, LinkText, ListGroup, Screen, TextField } from "../../components/ui";
 import { useToast } from "../../components/Toast";
 import { api, ApiError } from "../../lib/api";
+import { haptics } from "../../lib/motion";
 import { TRANSACTION_DEPENDENT_KEYS, useAccounts, useBankConnections, useCategories } from "../../lib/queries";
 import { useColors } from "../../lib/theme";
 import { type } from "../../lib/tokens";
@@ -26,6 +30,20 @@ function groupByDate(items: Transaction[]): { date: string; items: Transaction[]
   }
   return groups;
 }
+
+/** The day's signed total in the base currency, transfers left out; null when the day has only transfers (PRD FR-12). */
+export function dayTotal(items: Transaction[]): string | null {
+  const counted = items.filter((t) => !t.isTransfer);
+  if (!counted.length) return null;
+  const currency = counted[0]!.baseCurrency ?? counted[0]!.currency;
+  return formatSignedMoney(
+    counted.reduce((sum, t) => sum + (t.baseAmount ?? t.amount), 0),
+    currency,
+  );
+}
+
+const DELETE_DELAY = 5000;
+type Page = { items: Transaction[]; nextCursor: string | null };
 
 export default function TransactionsScreen() {
   const c = useColors();
@@ -85,7 +103,85 @@ export default function TransactionsScreen() {
     },
     getNextPageParam: (last) => last.nextCursor,
   });
-  const items = query.data?.pages.flatMap((p) => p.items) ?? [];
+  // Deferred delete (PRD FR-11): the row hides at once and the DELETE waits 5000 ms behind Undo.
+  const [hidden, setHidden] = useState<ReadonlySet<string>>(() => new Set());
+  const setRowHidden = useCallback((id: string, on: boolean) => {
+    setHidden((prev) => {
+      const next = new Set(prev);
+      if (on) next.add(id);
+      else next.delete(id);
+      return next;
+    });
+  }, []);
+  const pending = useRef(new Map<string, ReturnType<typeof setTimeout>>());
+  const commitDelete = useCallback(
+    async (id: string) => {
+      clearTimeout(pending.current.get(id));
+      pending.current.delete(id);
+      try {
+        await api<void>(`/transactions/${id}`, { method: "DELETE" });
+        await Promise.all(TRANSACTION_DEPENDENT_KEYS.map((queryKey) => queryClient.invalidateQueries({ queryKey })));
+      } catch {
+        toast({ message: "Couldn't delete the transaction", tone: "danger" });
+      }
+      setRowHidden(id, false);
+    },
+    [queryClient, toast, setRowHidden],
+  );
+  const flushDeletes = useCallback(() => {
+    for (const id of [...pending.current.keys()]) void commitDelete(id);
+  }, [commitDelete]);
+  useEffect(() => {
+    const sub = AppState.addEventListener("change", (state) => state === "background" && flushDeletes());
+    return () => sub.remove();
+  }, [flushDeletes]);
+  // Leaving the screen sends what is still waiting.
+  const flushRef = useRef(flushDeletes);
+  useEffect(() => {
+    flushRef.current = flushDeletes;
+  }, [flushDeletes]);
+  useEffect(() => () => flushRef.current(), []);
+
+  const deleteLater = (tx: Transaction) => {
+    haptics.warning();
+    setRowHidden(tx.id, true);
+    pending.current.set(
+      tx.id,
+      setTimeout(() => void commitDelete(tx.id), DELETE_DELAY),
+    );
+    toast({
+      message: "Transaction deleted",
+      action: {
+        label: "Undo",
+        onPress: () => {
+          if (!pending.current.has(tx.id)) return;
+          clearTimeout(pending.current.get(tx.id));
+          pending.current.delete(tx.id);
+          setRowHidden(tx.id, false);
+        },
+      },
+      duration: DELETE_DELAY,
+    });
+  };
+
+  // The actions sheet (long-press, or right-click on web) and its category picker.
+  const [actionsFor, setActionsFor] = useState<Transaction | null>(null);
+  const [categoryFor, setCategoryFor] = useState<Transaction | null>(null);
+  const setCategory = useMutation({
+    mutationFn: ({ id, categoryId }: { id: string; categoryId: string }) =>
+      api<Transaction>(`/transactions/${id}`, { method: "PATCH", body: { categoryId } }),
+    onSuccess: async (updated) => {
+      setCategoryFor(null);
+      queryClient.setQueriesData<InfiniteData<Page>>({ queryKey: ["transactions"] }, (old) =>
+        old ? { ...old, pages: old.pages.map((p) => ({ ...p, items: p.items.map((t) => (t.id === updated.id ? updated : t)) })) } : old,
+      );
+      toast("Transaction saved");
+      await Promise.all(TRANSACTION_DEPENDENT_KEYS.map((queryKey) => queryClient.invalidateQueries({ queryKey })));
+    },
+    onError: (e) => toast({ message: e instanceof ApiError ? e.message : "Couldn't save the transaction", tone: "danger" }),
+  });
+
+  const items = (query.data?.pages.flatMap((p) => p.items) ?? []).filter((t) => !hidden.has(t.id));
   const add = () => router.push({ pathname: "/transaction/new", params: { month } });
   const setMonth = (m: string) => router.setParams({ month: m });
   const clearSearch = () => {
@@ -185,9 +281,16 @@ export default function TransactionsScreen() {
       ) : (
         groupByDate(items).map((g) => (
           <View key={g.date} testID="transaction-group" style={{ gap: 8 }}>
-            <Text testID="group-header" style={[type.overline, styles.groupHeader, { color: c.muted }]}>
-              {formatDayHeader(g.date)}
-            </Text>
+            <View style={styles.groupHead}>
+              <Text testID="group-header" style={[type.overline, { color: c.muted, flex: 1 }]}>
+                {formatDayHeader(g.date)}
+              </Text>
+              {dayTotal(g.items) ? (
+                <Text testID="group-total" numberOfLines={1} style={[styles.groupTotal, { color: c.muted }]}>
+                  {dayTotal(g.items)}
+                </Text>
+              ) : null}
+            </View>
             <ListGroup>
               {g.items.map((t) => {
                 const i = rowIndex++;
@@ -198,6 +301,11 @@ export default function TransactionsScreen() {
                       tx={t}
                       category={cat ? { icon: cat.icon, color: cat.color } : null}
                       onPress={() => router.push(`/transaction/${t.id}`)}
+                      onLongPress={() => {
+                        haptics.impactLight();
+                        setActionsFor(t);
+                      }}
+                      onContextMenu={() => setActionsFor(t)}
                     />
                   </FadeIn>
                 );
@@ -209,6 +317,34 @@ export default function TransactionsScreen() {
       {query.hasNextPage ? (
         <Button title="Load more" variant="secondary" onPress={() => query.fetchNextPage()} loading={query.isFetchingNextPage} />
       ) : null}
+
+      <RowActionsSheet
+        tx={actionsFor}
+        onClose={() => setActionsFor(null)}
+        onEdit={(t) => {
+          setActionsFor(null);
+          router.push(`/transaction/${t.id}`);
+        }}
+        onChangeCategory={(t) => {
+          setActionsFor(null);
+          setCategoryFor(t);
+        }}
+        onDelete={(t) => {
+          setActionsFor(null);
+          deleteLater(t);
+        }}
+      />
+      <BottomSheet visible={Boolean(categoryFor)} onClose={() => setCategoryFor(null)} title="Pick a category" testID="category-sheet">
+        {categoryFor && categories.data ? (
+          <CategoryGrid
+            categories={categories.data}
+            value={categoryFor.categoryId}
+            showLabel={false}
+            limit={99}
+            onChange={(id) => setCategory.mutate({ id: categoryFor.id, categoryId: id })}
+          />
+        ) : null}
+      </BottomSheet>
     </Screen>
   );
 }
@@ -216,5 +352,6 @@ export default function TransactionsScreen() {
 const styles = StyleSheet.create({
   header: { flexDirection: "row", alignItems: "center", gap: 8 },
   summary: { flexDirection: "row", alignItems: "center", gap: 8, marginTop: -4 },
-  groupHeader: { marginTop: 4, paddingHorizontal: 4 },
+  groupHead: { flexDirection: "row", alignItems: "baseline", gap: 8, marginTop: 4, paddingHorizontal: 4 },
+  groupTotal: { ...type.caption, fontFamily: type.overline.fontFamily, flexShrink: 0, fontVariant: ["tabular-nums"] },
 });

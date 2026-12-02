@@ -8,6 +8,7 @@
   "exports": {
     ".": "./src/index.ts",
     "./fixtures/streak": "./fixtures/streak.ts",
+    "./fixtures/dev-seed": "./fixtures/dev-seed.ts",
     "./fixtures/*": "./fixtures/*",
     "./revolut-csv": "./src/revolut-csv.ts"
   },

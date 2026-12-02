@@ -10,10 +10,16 @@ import { PressableScale } from "./motion";
 export function TransactionRow({
   tx,
   onPress,
+  onLongPress,
+  onContextMenu,
   category,
 }: {
   tx: Transaction;
   onPress?: () => void;
+  /** Opens the row's actions (PRD playful redesign UI-009a). */
+  onLongPress?: () => void;
+  /** Web right-click: opens the same actions instead of the browser menu. */
+  onContextMenu?: () => void;
   /** The row's category icon and colour, when the screen has them. */
   category?: { icon: string; color: string } | null;
 }) {
@@ -25,6 +31,15 @@ export function TransactionRow({
       testID="transaction-row"
       accessibilityRole="button"
       onPress={onPress}
+      onLongPress={onLongPress}
+      {...(onContextMenu
+        ? {
+            onContextMenu: (e: { preventDefault?: () => void }) => {
+              e.preventDefault?.();
+              onContextMenu();
+            },
+          }
+        : null)}
       scaleTo={0.99}
       style={({ pressed }) => [styles.row, { backgroundColor: pressed ? c.surface3 : "transparent" }]}
     >
