@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState, type ReactNode } from "react";
+import { useEffect, useLayoutEffect, useMemo, useState, type ReactNode } from "react";
 import {
   KeyboardAvoidingView,
   Modal,
@@ -11,10 +11,16 @@ import {
   View,
 } from "react-native";
 import Animated, { useAnimatedStyle, useSharedValue, withSpring, withTiming } from "react-native-reanimated";
-import { easings, springs, useMotionEnabled } from "../lib/motion";
+import { durations, easings, springs, useMotionEnabled } from "../lib/motion";
 import { useTheme } from "../lib/theme";
 import { radius, space, type } from "../lib/tokens";
 import { IconButton, useInsets } from "./ui";
+
+/** Motion: the sheet slides up (plus any drag). Reduced motion: opacity only (PRD §8.5). */
+export function sheetAnimatedStyle(progress: number, height: number, drag: number, motion: boolean) {
+  "worklet";
+  return motion ? { transform: [{ translateY: (1 - progress) * height + drag }] } : { opacity: Math.min(1, Math.max(0, progress)) };
+}
 
 /**
  * A bottom sheet on RN Modal (works on web). Backdrop tap, drag down (native) and
@@ -52,14 +58,22 @@ export function BottomSheet({
   const progress = useSharedValue(motion ? 0 : 1);
   const drag = useSharedValue(0);
 
+  // Reduced motion (PRD §8.5): the sheet and backdrop fade in over 150 ms, no slide. A layout
+  // effect, so the first frame is already transparent. Closing is immediate.
+  useLayoutEffect(() => {
+    if (motion || !visible) return;
+    progress.set(0);
+    progress.set(withTiming(1, { duration: durations.fast, easing: easings.out }));
+  }, [visible, motion, progress]);
+
   useEffect(() => {
     if (!motion) return;
     if (visible) {
-      drag.value = 0;
-      progress.value = withSpring(1, springs.sheet);
+      drag.set(0);
+      progress.set(withSpring(1, springs.sheet));
       return;
     }
-    progress.value = withTiming(0, { duration: 180, easing: easings.in });
+    progress.set(withTiming(0, { duration: 180, easing: easings.in }));
     const t = setTimeout(() => setMounted(false), 190);
     return () => clearTimeout(t);
   }, [visible, motion, progress, drag]);
@@ -80,26 +94,26 @@ export function BottomSheet({
         },
         onPanResponderRelease: (_, g) => {
           if (g.dy > 80) onClose();
-          else drag.set(withSpring(0, springs.sheet));
+          else drag.set(motion ? withSpring(0, springs.sheet) : withTiming(0, { duration: durations.fast }));
         },
       }),
-    [drag, onClose],
+    [drag, onClose, motion],
   );
 
   const backdrop = useAnimatedStyle(() => ({ opacity: Math.min(1, Math.max(0, progress.value)) }));
-  const sheet = useAnimatedStyle(() => ({ transform: [{ translateY: (1 - progress.value) * height + drag.value }] }));
+  const sheet = useAnimatedStyle(() => sheetAnimatedStyle(progress.value, height, drag.value, motion));
 
   return (
     <Modal transparent visible={mounted} onRequestClose={onClose} animationType="none" statusBarTranslucent>
       <KeyboardAvoidingView behavior={Platform.OS === "ios" ? "padding" : undefined} style={styles.root}>
-        <Animated.View style={[StyleSheet.absoluteFill, { backgroundColor: c.overlay }, motion ? backdrop : null]}>
+        <Animated.View style={[StyleSheet.absoluteFill, { backgroundColor: c.overlay }, backdrop]}>
           <Pressable accessible={false} style={StyleSheet.absoluteFill} onPress={onClose} />
         </Animated.View>
         <Animated.View
           testID={testID}
           accessibilityViewIsModal
           onLayout={(e) => setHeight(e.nativeEvent.layout.height)}
-          style={[styles.sheet, { backgroundColor: c.surface, paddingBottom: insets.bottom + space.lg }, floating(), motion ? sheet : null]}
+          style={[styles.sheet, { backgroundColor: c.surface, paddingBottom: insets.bottom + space.lg }, floating(), sheet]}
         >
           <View {...pan.panHandlers}>
             <View style={[styles.grabber, { backgroundColor: c.surface3 }]} />

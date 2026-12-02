@@ -1,3 +1,5 @@
+import { BADGE_TONES, toneColors } from "../components/Badge";
+import { buttonColors, type ButtonVariant } from "../components/ui";
 import { contrast } from "./contrast";
 import { palette, palettes, type Colors, type Scheme } from "./theme";
 import { lip, radius, type } from "./tokens";
@@ -133,6 +135,39 @@ describe.each(["light", "dark"] as const)("contrast guard, %s", (scheme) => {
     const ratio = contrast(c[fg], c[bg]);
     if (ratio < 3) throw new Error(`${fg}/${bg} is ${ratio.toFixed(2)}:1 in ${scheme}, below 3:1`);
   });
+});
+
+// UI-016: the pairs components actually draw, read from the components' own colour maps.
+const BUTTON_VARIANTS: ButtonVariant[] = ["primary", "secondary", "success", "gold", "danger", "dangerSolid", "ghost"];
+
+describe.each(["light", "dark"] as const)("component text pairs, %s (UI-016)", (scheme) => {
+  const c = palette[scheme];
+  const atLeast = (what: string, fg: string, bg: string) => {
+    const ratio = contrast(fg, bg);
+    if (ratio < 4.5) throw new Error(`${what}: ${fg} on ${bg} is ${ratio.toFixed(2)}:1 in ${scheme}, below 4.5:1`);
+  };
+
+  it.each(BADGE_TONES)("Badge %s fg/bg is at least 4.5:1", (tone) => {
+    const { fg, bg } = toneColors(tone, c);
+    atLeast(`Badge ${tone}`, fg, bg);
+  });
+
+  it.each(BUTTON_VARIANTS)("Button %s label/face is at least 4.5:1", (variant) => {
+    const { fg, face } = buttonColors(variant, c);
+    // A ghost button has no face: its label sits on the page or a card.
+    const faces = face === "transparent" ? [c.background, c.surface] : [face];
+    for (const bg of faces) atLeast(`Button ${variant}`, fg, bg);
+  });
+
+  it.each([
+    ["onInverse", "inverse"],
+    ["toastAction", "inverse"],
+  ] as const)("Toast %s/%s is at least 4.5:1", (fg, bg) => atLeast(`Toast ${fg}`, c[fg], c[bg]));
+
+  it.each([
+    ["onGold", "gold"],
+    ["goldText", "goldSoft"],
+  ] as const)("StreakChip %s/%s is at least 4.5:1", (fg, bg) => atLeast(`StreakChip ${fg}`, c[fg], c[bg]));
 });
 
 describe("tokens (PRD §8.3, §8.4)", () => {

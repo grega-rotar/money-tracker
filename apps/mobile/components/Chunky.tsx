@@ -5,11 +5,13 @@ import { durations, haptics, springs, useMotionEnabled } from "../lib/motion";
 import { palette } from "../lib/theme";
 
 /** Web only: the keyboard focus ring for chunky pressables (PRD §8.6 state matrix). */
-function installFocusRing() {
+export function installFocusRing() {
   if (Platform.OS !== "web" || typeof document === "undefined" || document.getElementById("chunky-focus-ring")) return;
   const el = document.createElement("style");
   el.id = "chunky-focus-ring";
-  const rule = (color: string) => `[data-chunky]:focus-visible{outline:3px solid ${color} !important;outline-offset:2px !important;}`;
+  // `data-focusring` marks other pressables that want the same ring (transaction rows).
+  const rule = (color: string) =>
+    `[data-chunky]:focus-visible,[data-focusring]:focus-visible{outline:3px solid ${color} !important;outline-offset:2px !important;}`;
   el.textContent = `${rule(palette.light.primary)}@media (prefers-color-scheme: dark){${rule(palette.dark.primaryText)}}`;
   document.head.appendChild(el);
 }

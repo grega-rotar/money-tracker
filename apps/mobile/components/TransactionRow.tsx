@@ -1,7 +1,7 @@
 import Ionicons from "@expo/vector-icons/Ionicons";
 import { formatSignedMoney } from "@money/core";
 import { useEffect, useRef, useState, type ComponentProps } from "react";
-import { Pressable, StyleSheet, Text, View, type AccessibilityActionEvent } from "react-native";
+import { Platform, Pressable, StyleSheet, Text, View, type AccessibilityActionEvent } from "react-native";
 import ReanimatedSwipeable, { type SwipeableMethods } from "react-native-gesture-handler/ReanimatedSwipeable";
 import Animated, {
   Extrapolation,
@@ -19,6 +19,7 @@ import { useColors } from "../lib/theme";
 import { type } from "../lib/tokens";
 import type { Transaction } from "../lib/types";
 import { AmountText } from "./AmountText";
+import { installFocusRing } from "./Chunky";
 import { MerchantAvatar } from "./MerchantAvatar";
 import { PressableScale } from "./motion";
 
@@ -72,6 +73,9 @@ function SwipePane({
   return (
     <Pressable
       testID={testID}
+      // Web: hidden panes stay out of the Tab order (keyboard users open the same actions
+      // with Shift+F10 or the menu key); a mouse can still click a revealed pane.
+      {...((Platform.OS === "web" ? { tabIndex: -1 } : null) as object)}
       accessibilityRole="button"
       accessibilityLabel={label}
       onPress={onPress}
@@ -109,6 +113,15 @@ function useNewRowMotion(isNew: boolean) {
   const scaleStyle = useAnimatedStyle(() => ({ transform: [{ scale: scale.value }] }));
   const flashStyle = useAnimatedStyle(() => ({ opacity: fade.value }));
   return { animate, flash, scaleStyle, flashStyle };
+}
+
+installFocusRing();
+
+type RowKeyEvent = { key?: string; shiftKey?: boolean; nativeEvent?: { key?: string; shiftKey?: boolean }; preventDefault?: () => void };
+
+/** Shift+F10 or the ContextMenu key: the keyboard's "open the context menu". */
+export function isContextMenuKey(e: { key?: string; shiftKey?: boolean }): boolean {
+  return e.key === "ContextMenu" || (e.key === "F10" && e.shiftKey === true);
 }
 
 export function TransactionRow({
@@ -187,8 +200,15 @@ export function TransactionRow({
               e.preventDefault?.();
               onContextMenu();
             },
+            // Web keyboard path to the swipe actions (PRD UI-016): Shift+F10 or the menu key.
+            onKeyDown: (e: RowKeyEvent) => {
+              if (!isContextMenuKey(e.nativeEvent ?? e)) return;
+              e.preventDefault?.();
+              onContextMenu();
+            },
           }
         : null)}
+      {...({ dataSet: { focusring: "" } } as object)}
       scaleTo={0.99}
       style={({ pressed }) => [styles.row, { backgroundColor: pressed ? c.surface3 : "transparent" }]}
     >

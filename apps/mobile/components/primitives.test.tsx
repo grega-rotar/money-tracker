@@ -16,6 +16,13 @@ import { QuickAction } from "../app/(tabs)/index";
 import { SettingRow } from "../app/(tabs)/settings";
 import { AiMark } from "./brand/AiMark";
 import { EmptyState } from "./States";
+import { STREAK_DAYS } from "@money/core/fixtures/streak";
+import { useEffect } from "react";
+import { HealthRing } from "./home/HealthRing";
+import { StreakChip } from "./home/StreakChip";
+import { useToast } from "./Toast";
+import { mockFetch } from "../test/mock-fetch";
+import { renderWithClient } from "../test/render";
 
 const CATEGORIES = [
   { id: "c1", name: "Groceries", icon: "cart", color: "#008a17" },
@@ -435,5 +442,129 @@ describe("art slots (UI-004)", () => {
     await render(<Badge tone="ai" label="AI" art={<AiMark size={14} decorative />} />);
     expect(screen.getAllByText("AI")).toHaveLength(1);
     expect(screen.queryAllByLabelText("AI")).toHaveLength(0);
+  });
+});
+
+describe("hit targets and names (UI-016, PRD §8.6)", () => {
+  type Host = { props: Record<string, unknown>; children: (Host | string)[] };
+  const slop = (h: unknown): number => {
+    if (typeof h === "number") return 2 * h;
+    const s = (h ?? {}) as { top?: number; bottom?: number };
+    return (s.top ?? 0) + (s.bottom ?? 0);
+  };
+  /**
+   * The vertical hit target of a pressable host: its own minHeight, or its face's minHeight
+   * plus the lip below it (chunky surfaces), plus vertical hitSlop.
+   */
+  const target = (el: Host): number => {
+    const own = StyleSheet.flatten(el.props.style as never) ?? {};
+    const face = el.children.find((c): c is Host => typeof c !== "string");
+    const faceStyle = face ? (StyleSheet.flatten(face.props.style as never) ?? {}) : {};
+    const ownMin = typeof own.minHeight === "number" ? own.minHeight : 0;
+    const faceMin = typeof faceStyle.minHeight === "number" ? faceStyle.minHeight : 0;
+    const lipDepth = typeof own.paddingBottom === "number" ? own.paddingBottom : 0;
+    return Math.max(ownMin, faceMin + lipDepth) + slop(el.props.hitSlop);
+  };
+  /** Text content of a host subtree. */
+  const text = (el: Host | string): string => (typeof el === "string" ? el : el.children.map(text).join(""));
+  const named = (el: Host) => (typeof el.props.accessibilityLabel === "string" && el.props.accessibilityLabel.length > 0) || text(el).trim().length > 0;
+
+  function ToastWithAction() {
+    const toast = useToast();
+    useEffect(() => toast({ message: "Transaction deleted", action: { label: "Undo", onPress: () => undefined } }), [toast]);
+    return null;
+  }
+
+  const CASES: [string, () => Promise<Host>, number][] = [
+    ...(["lg", "md", "sm"] as const).map((size): [string, () => Promise<Host>, number] => [
+      `Button ${size}`,
+      async () => {
+        await render(<Button testID="b" title="Go" size={size} onPress={jest.fn()} />);
+        return screen.getByTestId("b") as unknown as Host;
+      },
+      48,
+    ]),
+    [
+      "IconButton",
+      async () => {
+        await render(<IconButton testID="ib" icon="refresh" accessibilityLabel="Refresh" onPress={jest.fn()} />);
+        return screen.getByTestId("ib") as unknown as Host;
+      },
+      48,
+    ],
+    [
+      "IconButton 36 (hitSlop up to 48)",
+      async () => {
+        await render(<IconButton testID="ib" icon="close" accessibilityLabel="Close" size={36} onPress={jest.fn()} />);
+        return screen.getByTestId("ib") as unknown as Host;
+      },
+      48,
+    ],
+    [
+      "Fab",
+      async () => {
+        await render(<Fab accessibilityLabel="Add transaction" onPress={jest.fn()} />);
+        return screen.getByTestId("fab") as unknown as Host;
+      },
+      64,
+    ],
+    [
+      "Pill",
+      async () => {
+        await render(<Pill testID="p" label="Cash" selected={false} onPress={jest.fn()} />);
+        return screen.getByTestId("p") as unknown as Host;
+      },
+      48,
+    ],
+    [
+      "QuickAction",
+      async () => {
+        await render(<QuickAction icon="add" label="New" accessibilityLabel="New transaction" onPress={jest.fn()} />);
+        return screen.getByTestId("quick-action") as unknown as Host;
+      },
+      96,
+    ],
+    [
+      "StreakChip",
+      async () => {
+        mockFetch({ "GET /api/streak": { status: 200, body: { current: 4, todayLogged: true, today: "2026-11-20", days: STREAK_DAYS } } });
+        await renderWithClient(<StreakChip />);
+        return (await screen.findByTestId("streak-chip")) as unknown as Host;
+      },
+      48,
+    ],
+    [
+      "HealthRing",
+      async () => {
+        await render(
+          <HealthRing month="2026-11" today="2026-11-20" onPress={jest.fn()} items={[{ categoryId: "c-g", name: "Groceries", spent: 24000, budget: 30000 }]} />,
+        );
+        return screen.getByTestId("health-ring") as unknown as Host;
+      },
+      120,
+    ],
+    [
+      "SettingRow",
+      async () => {
+        await render(<SettingRow icon="pricetags" label="Categories" onPress={jest.fn()} />);
+        return screen.getByRole("button", { name: "Categories" }) as unknown as Host;
+      },
+      64,
+    ],
+    [
+      "Toast action",
+      async () => {
+        await renderWithClient(<ToastWithAction />);
+        return (await screen.findByRole("button", { name: "Undo" })) as unknown as Host;
+      },
+      48,
+    ],
+  ];
+
+  it.each(CASES)("%s: minHeight + vertical hitSlop ≥ 48 (§8.6: %#) and a name", async (_name, mount, expected) => {
+    const el = await mount();
+    expect(target(el)).toBeGreaterThanOrEqual(48);
+    expect(target(el)).toBeGreaterThanOrEqual(expected);
+    expect(named(el)).toBe(true);
   });
 });

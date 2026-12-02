@@ -291,3 +291,25 @@ describe("TransactionRow new-row flash (UI-009b)", () => {
     expect(screen.queryByTestId("row-flash")).toBeNull();
   });
 });
+
+describe("TransactionRow web keyboard (UI-016)", () => {
+  it("Shift+F10 and the ContextMenu key open the actions; other keys (Tab) do nothing", async () => {
+    const onContextMenu = jest.fn();
+    await render(<TransactionRow tx={base} onPress={jest.fn()} onContextMenu={onContextMenu} />);
+    const row = screen.getByTestId("transaction-row");
+    // The web focus ring shared with chunky pressables (3 px primary outline on :focus-visible).
+    expect(row.props.dataSet).toEqual({ focusring: "" });
+    const key = (k: string, shiftKey = false) => {
+      const preventDefault = jest.fn();
+      fireEvent(row, "keyDown", { key: k, shiftKey, nativeEvent: { key: k, shiftKey }, preventDefault });
+      return preventDefault;
+    };
+    expect(key("Tab")).not.toHaveBeenCalled();
+    expect(key("F10")).not.toHaveBeenCalled();
+    expect(onContextMenu).not.toHaveBeenCalled();
+    expect(key("F10", true)).toHaveBeenCalled();
+    expect(onContextMenu).toHaveBeenCalledTimes(1);
+    expect(key("ContextMenu")).toHaveBeenCalled();
+    expect(onContextMenu).toHaveBeenCalledTimes(2);
+  });
+});
