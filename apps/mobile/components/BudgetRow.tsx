@@ -1,42 +1,81 @@
 import { formatMoney } from "@money/core";
 import { StyleSheet, Text, View } from "react-native";
 import { useColors } from "../lib/theme";
+import { type } from "../lib/tokens";
 import type { BudgetLine } from "../lib/types";
+import { MerchantAvatar } from "./MerchantAvatar";
+import { PressableScale } from "./motion";
+import { ProgressBar } from "./ProgressBar";
 
-export function BudgetRow({ line, currency }: { line: BudgetLine; currency: string }) {
+export function BudgetRow({
+  line,
+  currency,
+  icon,
+  index = 0,
+  onPress,
+}: {
+  line: BudgetLine;
+  currency: string;
+  /** The category's icon name, when the screen has it. */
+  icon?: string | null;
+  index?: number;
+  onPress?: () => void;
+}) {
   const c = useColors();
-  const statusColor = line.status === "over" ? c.danger : line.status === "warning" ? c.warning : c.primary;
+  const statusColor = line.status === "over" ? c.danger : line.status === "warning" ? c.warning : c.muted;
   const right =
     line.status === "over"
       ? `${formatMoney(-line.remaining, currency)} over`
       : `${formatMoney(line.remaining, currency)} left`;
-  return (
-    <View testID="budget-row" style={[styles.row, { borderColor: c.border }]}>
+  const body = (
+    <>
       <View style={styles.top}>
-        <Text style={[styles.name, { color: c.text }]}>{line.name}</Text>
-        <Text style={[styles.right, { color: line.status === "ok" ? c.muted : statusColor }]}>{right}</Text>
+        <MerchantAvatar name={line.name} category={{ icon: icon ?? null, color: line.color }} size={36} />
+        <Text numberOfLines={1} style={[type.body, styles.name, { color: c.text }]}>
+          {line.name}
+        </Text>
+        <Text style={[type.callout, styles.right, { color: statusColor }]}>{right}</Text>
       </View>
-      <View
-        accessibilityRole="progressbar"
-        accessibilityLabel={`${line.name} ${line.percent}%`}
-        accessibilityValue={{ min: 0, max: 100, now: Math.min(100, line.percent) }}
-        style={[styles.track, { backgroundColor: c.surface }]}
-      >
-        <View testID="budget-bar-fill" style={[styles.fill, { width: `${Math.min(100, line.percent)}%`, backgroundColor: statusColor }]} />
+      <View style={styles.bottom}>
+        <ProgressBar
+          percent={line.percent}
+          status={line.status}
+          label={`${line.name} ${line.percent}%`}
+          index={index}
+          fillTestID="budget-bar-fill"
+        />
+        <Text style={[type.caption, styles.tab, { color: c.muted }]}>
+          {`${formatMoney(line.spent, currency)} of ${formatMoney(line.budget, currency)}`}
+        </Text>
       </View>
-      <Text style={[styles.detail, { color: c.muted }]}>
-        {`${formatMoney(line.spent, currency)} of ${formatMoney(line.budget, currency)}`}
-      </Text>
-    </View>
+    </>
+  );
+  if (!onPress) {
+    return (
+      <View testID="budget-row" style={styles.row}>
+        {body}
+      </View>
+    );
+  }
+  return (
+    <PressableScale
+      testID="budget-row"
+      accessibilityRole="button"
+      accessibilityLabel={`${line.name}, ${right}. Edit budget`}
+      onPress={onPress}
+      scaleTo={0.99}
+      style={({ pressed }) => [styles.row, { backgroundColor: pressed ? c.surface3 : "transparent" }]}
+    >
+      {body}
+    </PressableScale>
   );
 }
 
 const styles = StyleSheet.create({
-  row: { paddingHorizontal: 16, paddingVertical: 12, gap: 6, borderBottomWidth: StyleSheet.hairlineWidth },
-  top: { flexDirection: "row", justifyContent: "space-between", gap: 8 },
-  name: { fontSize: 16, fontWeight: "500" },
-  right: { fontSize: 14, fontWeight: "600", fontVariant: ["tabular-nums"] },
-  track: { height: 8, borderRadius: 4, overflow: "hidden" },
-  fill: { height: "100%", borderRadius: 4 },
-  detail: { fontSize: 13, fontVariant: ["tabular-nums"] },
+  row: { paddingHorizontal: 16, paddingVertical: 14, gap: 10 },
+  top: { flexDirection: "row", alignItems: "center", gap: 12 },
+  name: { fontWeight: "500", flex: 1, minWidth: 0 },
+  right: { fontWeight: "600", fontVariant: ["tabular-nums"], flexShrink: 0 },
+  bottom: { gap: 6, paddingLeft: 48 },
+  tab: { fontVariant: ["tabular-nums"] },
 });

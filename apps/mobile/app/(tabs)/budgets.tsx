@@ -1,15 +1,20 @@
-import Ionicons from "@expo/vector-icons/Ionicons";
-import { addMonths, formatMonth, isValidMonth, monthOf, parseAmount } from "@money/core";
+import { isValidMonth, monthOf, parseAmount, toInputAmount } from "@money/core";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { router, useLocalSearchParams } from "expo-router";
 import { useState } from "react";
-import { Pressable, StyleSheet, Text, View } from "react-native";
+import { View } from "react-native";
+import { BalanceHeader } from "../../components/BalanceHeader";
+import { BottomSheet } from "../../components/BottomSheet";
 import { BudgetRow } from "../../components/BudgetRow";
-import { Chips } from "../../components/Chips";
-import { EmptyState, InlineRetry, SkeletonRows } from "../../components/States";
+import { CategoryGrid } from "../../components/CategoryGrid";
+import { MonthSwitcher } from "../../components/MonthSwitcher";
+import { FadeIn } from "../../components/motion";
+import { ProgressBar } from "../../components/ProgressBar";
+import { EmptyState, InlineRetry, SkeletonBlock, SkeletonRows } from "../../components/States";
 import { useToast } from "../../components/Toast";
-import { Button, ErrorText, Screen, TextField } from "../../components/ui";
+import { Button, ErrorText, ListGroup, Screen, SectionLabel, TextField } from "../../components/ui";
 import { api, ApiError } from "../../lib/api";
+import { haptics } from "../../lib/motion";
 import { useCategories } from "../../lib/queries";
 import { useColors } from "../../lib/theme";
 import type { BudgetLine } from "../../lib/types";
@@ -29,12 +34,14 @@ export default function BudgetsScreen() {
   const [categoryId, setCategoryId] = useState<string | null>(null);
   const [amount, setAmount] = useState("");
   const [error, setError] = useState<string | null>(null);
+  const currency = budgets.data?.currency ?? "EUR";
 
   const save = useMutation({
     mutationFn: (body: { categoryId: string; amount: number; fromMonth: string }) =>
       api("/budgets", { method: "PUT", body }),
     onSuccess: async () => {
       await queryClient.invalidateQueries({ queryKey: ["budgets"] });
+      haptics.success();
       setEditing(false);
       setAmount("");
       setCategoryId(null);
@@ -43,68 +50,103 @@ export default function BudgetsScreen() {
     onError: (e) => setError(e instanceof ApiError ? e.message : "Something went wrong. Try again."),
   });
 
+  function open(line?: BudgetLine) {
+    setError(null);
+    setCategoryId(line?.categoryId ?? null);
+    setAmount(line ? toInputAmount(line.budget, currency) : "");
+    setEditing(true);
+  }
+
   function submit() {
     setError(null);
     if (!categoryId) return setError("Pick a category");
-    const minor = parseAmount(amount, budgets.data?.currency ?? "EUR");
+    const minor = parseAmount(amount, currency);
     if (minor === null || minor <= 0) return setError("Budget must be greater than 0");
     save.mutate({ categoryId, amount: minor, fromMonth: month });
   }
 
-  const form = (
-    <View style={[styles.card, { borderColor: c.border }]}>
-      {categories.data ? (
-        <Chips
-          label="Category"
-          options={categories.data.filter((cat) => cat.name !== "Income").map((cat) => ({ value: cat.id, label: cat.name }))}
-          value={categoryId}
-          onChange={setCategoryId}
-        />
-      ) : null}
-      <TextField label="Monthly budget" value={amount} onChangeText={setAmount} placeholder="0.00" keyboardType="decimal-pad" inputMode="decimal" onSubmitEditing={submit} />
-      {error ? <ErrorText>{error}</ErrorText> : null}
-      <Button title="Save budget" onPress={submit} loading={save.isPending} />
-    </View>
-  );
+  const pickable = (categories.data ?? []).filter((cat) => cat.name !== "Income");
+  const icons = Object.fromEntries((categories.data ?? []).map((cat) => [cat.id, cat.icon]));
+  const items = budgets.data?.items ?? [];
+  const totalBudget = items.reduce((s, b) => s + b.budget, 0);
+  const totalSpent = items.reduce((s, b) => s + b.spent, 0);
+  const left = totalBudget - totalSpent;
+  const totalPercent = totalBudget ? Math.round((totalSpent / totalBudget) * 100) : 0;
+  const totalStatus = left < 0 ? "over" : totalPercent >= 80 ? "warning" : "ok";
 
   return (
     <Screen>
-      <View style={styles.header}>
-        <Pressable accessibilityRole="button" accessibilityLabel="Previous month" onPress={() => router.setParams({ month: addMonths(month, -1) })} hitSlop={10}>
-          <Ionicons name="chevron-back" size={22} color={c.text} />
-        </Pressable>
-        <Text accessibilityRole="header" style={[styles.title, { color: c.text }]}>
-          {formatMonth(month)}
-        </Text>
-        <Pressable accessibilityRole="button" accessibilityLabel="Next month" onPress={() => router.setParams({ month: addMonths(month, 1) })} hitSlop={10}>
-          <Ionicons name="chevron-forward" size={22} color={c.text} />
-        </Pressable>
-      </View>
+      <MonthSwitcher month={month} onChange={(m) => router.setParams({ month: m })} />
       {budgets.isPending ? (
-        <SkeletonRows count={3} />
+        <View style={{ gap: 16 }}>
+          <SkeletonBlock height={110} />
+          <SkeletonRows count={3} />
+        </View>
       ) : budgets.isError ? (
         <InlineRetry what="budgets" onRetry={() => budgets.refetch()} />
-      ) : budgets.data.items.length === 0 && !editing ? (
-        <EmptyState message="No budgets yet" action="Set a budget" onAction={() => setEditing(true)} />
+      ) : items.length === 0 ? (
+        <EmptyState
+          icon="pie-chart-outline"
+          message="No budgets yet"
+          hint="Pick a category and how much you want to spend on it each month."
+          action="Set a budget"
+          onAction={() => open()}
+        />
       ) : (
         <>
-          {budgets.data.items.length ? (
-            <View style={[styles.list, { borderColor: c.border }]}>
-              {budgets.data.items.map((b) => (
-                <BudgetRow key={b.categoryId} line={b} currency={budgets.data.currency} />
-              ))}
-            </View>
-          ) : null}
-          {editing ? form : <Button title="Set a budget" variant="secondary" onPress={() => setEditing(true)} />}
+          <FadeIn>
+            <BalanceHeader
+              overline="Total budget"
+              value={Math.abs(left)}
+              currency={budgets.data.currency}
+              suffix={left < 0 ? " over" : " left"}
+              color={left < 0 ? c.danger : undefined}
+            >
+              <ProgressBar percent={totalPercent} status={totalStatus} label={`Total budget ${totalPercent}%`} />
+            </BalanceHeader>
+          </FadeIn>
+          <SectionLabel>By category</SectionLabel>
+          <ListGroup inset={64}>
+            {items.map((b, i) => (
+              <FadeIn key={b.categoryId} index={i}>
+                <BudgetRow line={b} currency={budgets.data.currency} icon={icons[b.categoryId]} index={i} onPress={() => open(b)} />
+              </FadeIn>
+            ))}
+          </ListGroup>
+          <Button title="Set a budget" variant="secondary" icon="add" onPress={() => open()} />
         </>
       )}
+      <BottomSheet
+        visible={editing}
+        onClose={() => setEditing(false)}
+        title="Set a budget"
+        footer={
+          categoryId ? (
+            <>
+              {error ? <ErrorText>{error}</ErrorText> : null}
+              <Button title="Save budget" onPress={submit} loading={save.isPending} />
+            </>
+          ) : error ? (
+            <ErrorText>{error}</ErrorText>
+          ) : null
+        }
+      >
+        <CategoryGrid categories={pickable} value={categoryId} onChange={setCategoryId} />
+        {categoryId ? (
+          <FadeIn>
+            <TextField
+              label="Monthly budget"
+              variant="amount"
+              value={amount}
+              onChangeText={setAmount}
+              placeholder="0.00"
+              keyboardType="decimal-pad"
+              inputMode="decimal"
+              onSubmitEditing={submit}
+            />
+          </FadeIn>
+        ) : null}
+      </BottomSheet>
     </Screen>
   );
 }
-
-const styles = StyleSheet.create({
-  header: { flexDirection: "row", alignItems: "center", gap: 10 },
-  title: { fontSize: 22, fontWeight: "700" },
-  list: { borderWidth: 1, borderRadius: 12, overflow: "hidden" },
-  card: { borderWidth: 1, borderRadius: 12, padding: 16, gap: 12 },
-});

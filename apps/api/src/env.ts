@@ -1,3 +1,5 @@
+import { aiConfigFromEnv } from "./ai/config";
+
 function required(name: string): string {
   const value = process.env[name];
   if (!value) throw new Error(`Missing environment variable ${name}`);
@@ -42,6 +44,10 @@ export const env = {
   },
   get enableBanking() {
     return { appId: required("ENABLE_BANKING_APP_ID"), privateKeyPem: required("ENABLE_BANKING_PRIVATE_KEY").replace(/\\n/g, "\n") };
+  },
+  /** AI features (Smart import, Insights); null when AI_PROVIDER is unset (off). */
+  get ai() {
+    return aiConfigFromEnv(process.env);
   },
   /** Development only: extra origins such as http://localhost:8081. */
   get extraTrustedOrigins() {

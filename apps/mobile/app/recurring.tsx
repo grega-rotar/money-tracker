@@ -1,11 +1,16 @@
 import { formatDayHeader, formatMoney } from "@money/core";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { StyleSheet, Text, View } from "react-native";
+import Animated, { FadeOut, LinearTransition } from "react-native-reanimated";
+import { MerchantAvatar } from "../components/MerchantAvatar";
+import { FadeIn } from "../components/motion";
 import { EmptyState, InlineRetry, SkeletonRows } from "../components/States";
 import { useToast } from "../components/Toast";
-import { Body, Heading, LinkText, Screen } from "../components/ui";
+import { Button, Heading, ListGroup, Screen } from "../components/ui";
 import { api } from "../lib/api";
+import { useMotionEnabled } from "../lib/motion";
 import { useColors } from "../lib/theme";
+import { type } from "../lib/tokens";
 
 interface RecurringItem {
   id: string;
@@ -17,6 +22,7 @@ interface RecurringItem {
 
 export default function RecurringScreen() {
   const c = useColors();
+  const motion = useMotionEnabled();
   const queryClient = useQueryClient();
   const toast = useToast();
   const recurring = useQuery({
@@ -32,27 +38,44 @@ export default function RecurringScreen() {
   });
 
   return (
-    <Screen>
+    <Screen safeTop={false}>
       <Heading>Recurring payments</Heading>
       {recurring.isPending ? (
         <SkeletonRows count={3} />
       ) : recurring.isError ? (
         <InlineRetry what="recurring payments" onRetry={() => recurring.refetch()} />
       ) : recurring.data.items.length === 0 ? (
-        <EmptyState message="No recurring payments found yet" />
+        <EmptyState icon="repeat" message="No recurring payments found yet" hint="Payments that repeat each month show up here." />
       ) : (
         <>
-          <View style={[styles.list, { borderColor: c.border }]}>
-            {recurring.data.items.map((r) => (
-              <View key={r.id} testID="recurring-row" style={[styles.row, { borderColor: c.border }]}>
-                <Text style={[styles.text, { color: c.text }]}>
-                  {`${r.name} ${formatMoney(r.amount, r.currency)} · next ${formatDayHeader(r.nextExpected)}`}
-                </Text>
-                <LinkText onPress={() => ignore.mutate(r.id)}>Ignore</LinkText>
-              </View>
+          <FadeIn style={styles.hero}>
+            <Text style={[type.overline, { color: c.muted }]}>Subscriptions and bills</Text>
+            <Text style={[type.displaySm, { color: c.text }]}>
+              {formatMoney(recurring.data.monthlyTotal, recurring.data.currency)}
+              <Text style={[type.headline, { color: c.muted }]}> per month</Text>
+            </Text>
+          </FadeIn>
+          <ListGroup>
+            {recurring.data.items.map((r, i) => (
+              <Animated.View
+                key={r.id}
+                layout={motion ? LinearTransition.duration(200) : undefined}
+                exiting={motion ? FadeOut.duration(200) : undefined}
+              >
+                <FadeIn index={i}>
+                  <View testID="recurring-row" style={styles.row}>
+                    <MerchantAvatar name={r.name} />
+                    <Text style={[type.body, styles.text, { color: c.text }]}>
+                      <Text style={{ fontWeight: "600" }}>{r.name}</Text>
+                      <Text style={styles.tab}>{` ${formatMoney(r.amount, r.currency)}`}</Text>
+                      <Text style={[type.caption, { color: c.muted }]}>{` · next ${formatDayHeader(r.nextExpected)}`}</Text>
+                    </Text>
+                    <Button title="Ignore" variant="ghost" size="sm" fullWidth={false} onPress={() => ignore.mutate(r.id)} />
+                  </View>
+                </FadeIn>
+              </Animated.View>
             ))}
-          </View>
-          <Body>{`${formatMoney(recurring.data.monthlyTotal, recurring.data.currency)} per month`}</Body>
+          </ListGroup>
         </>
       )}
     </Screen>
@@ -60,15 +83,8 @@ export default function RecurringScreen() {
 }
 
 const styles = StyleSheet.create({
-  list: { borderWidth: 1, borderRadius: 12, overflow: "hidden" },
-  row: {
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "space-between",
-    gap: 12,
-    paddingHorizontal: 16,
-    paddingVertical: 8,
-    borderBottomWidth: StyleSheet.hairlineWidth,
-  },
-  text: { fontSize: 16, flexShrink: 1 },
+  hero: { gap: 6, paddingVertical: 8 },
+  row: { flexDirection: "row", alignItems: "center", gap: 12, minHeight: 64, paddingLeft: 16, paddingRight: 8, paddingVertical: 8 },
+  text: { flex: 1, flexShrink: 1 },
+  tab: { fontVariant: ["tabular-nums"] },
 });

@@ -16,3 +16,15 @@ jest.mock("expo-linking", () => ({
   ...jest.requireActual("expo-linking"),
   createURL: (path: string) => `moneytracker://${path.replace(/^\//, "")}`,
 }));
+
+// Reanimated: animations resolve to their end state (see test/reanimated-mock.ts).
+jest.mock("react-native-reanimated", () => jest.requireActual("./test/reanimated-mock"));
+
+// Haptics are a native-only nicety; no-ops under Jest.
+jest.mock("expo-haptics", () => ({
+  selectionAsync: jest.fn(async () => undefined),
+  impactAsync: jest.fn(async () => undefined),
+  notificationAsync: jest.fn(async () => undefined),
+  ImpactFeedbackStyle: { Light: "light", Medium: "medium", Heavy: "heavy" },
+  NotificationFeedbackType: { Success: "success", Warning: "warning", Error: "error" },
+}));

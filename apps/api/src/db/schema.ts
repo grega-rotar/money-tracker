@@ -2,6 +2,7 @@ import { sql } from "drizzle-orm";
 import {
   bigint,
   boolean,
+  jsonb,
   date,
   index,
   integer,
@@ -29,6 +30,8 @@ export const users = pgTable("users", {
   emailVerified: boolean("email_verified").notNull().default(false),
   image: text("image"),
   baseCurrency: text("base_currency").notNull().default("EUR"),
+  /** When the user allowed Claude to read their files and spending summary (null = not yet). */
+  aiConsentAt: timestamp("ai_consent_at", { withTimezone: true }),
   createdAt: createdAt(),
   updatedAt: updatedAt(),
 });
@@ -170,9 +173,9 @@ export const transactions = pgTable(
     /** lower(unaccent(description)), maintained by a trigger. */
     searchText: text("search_text").notNull().default(""),
     categoryId: uuid("category_id").references(() => categories.id, { onDelete: "set null" }),
-    /** "user" (set by hand, never overwritten by rules), "rule", or null. */
+    /** "user" (set by hand, never overwritten by rules), "rule", "ai" (an AI suggestion accepted unchanged), or null. */
     categorySource: text("category_source"),
-    /** "manual" | "csv" | "bank" */
+    /** "manual" | "csv" | "bank" | "smart" */
     source: text("source").notNull(),
     isTransfer: integer("is_transfer").notNull().default(0),
     transferPairId: uuid("transfer_pair_id"),
@@ -265,4 +268,83 @@ export const recurringSeries = pgTable(
     createdAt: createdAt(),
   },
   (t) => [uniqueIndex("recurring_user_merchant_uq").on(t.userId, t.merchant)],
+);
+
+/* ------------------------------------------------------------------ */
+/* AI features (v2): Smart import drafts, cached insights, run log.    */
+/* ------------------------------------------------------------------ */
+
+export const importDrafts = pgTable(
+  "import_drafts",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    userId: text("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    /** Display only, cut to 120 chars. */
+    filename: text("filename").notNull(),
+    /** "revolut_csv" | "csv" | "text" | "pdf" | "png" | "jpeg" | "webp" | "gif" */
+    fileType: text("file_type").notNull(),
+    fileSha256: text("file_sha256").notNull(),
+    sizeBytes: integer("size_bytes").notNull(),
+    /** "processing" | "ready" | "failed" | "committed" */
+    status: text("status").notNull().default("processing"),
+    /** User-facing copy, never model or stderr text. */
+    error: text("error"),
+    /** AI_TIMEOUT | AI_BAD_OUTPUT | AI_BUSY | AI_FAILED | NOTHING_FOUND */
+    errorCode: text("error_code"),
+    document: jsonb("document"),
+    rows: jsonb("rows"),
+    skipped: integer("skipped").notNull().default(0),
+    warnings: jsonb("warnings").notNull().default(sql`'[]'::jsonb`),
+    /** {imported, duplicates, skipped} once committed. */
+    result: jsonb("result"),
+    createdAt: createdAt(),
+    updatedAt: updatedAt(),
+    expiresAt: timestamp("expires_at", { withTimezone: true }).notNull(),
+  },
+  (t) => [index("import_drafts_user_created_idx").on(t.userId, t.createdAt.desc())],
+);
+
+export const aiInsights = pgTable(
+  "ai_insights",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    userId: text("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    /** "YYYY-MM" */
+    month: text("month").notNull(),
+    /** "pending" | "ready" | "failed" */
+    status: text("status").notNull(),
+    /** sha256 of the canonical JSON of the InsightPayload. */
+    inputHash: text("input_hash").notNull(),
+    content: jsonb("content"),
+    errorCode: text("error_code"),
+    model: text("model"),
+    generatedAt: timestamp("generated_at", { withTimezone: true }),
+    createdAt: createdAt(),
+    updatedAt: updatedAt(),
+  },
+  (t) => [uniqueIndex("ai_insights_user_month_uq").on(t.userId, t.month)],
+);
+
+/** One row per AI call: rate limits and ops visibility. No content. */
+export const aiRuns = pgTable(
+  "ai_runs",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    userId: text("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    /** "extract" | "insights" | "ask" */
+    task: text("task").notNull(),
+    /** "ok" or an AiErrorKind */
+    outcome: text("outcome").notNull(),
+    durationMs: integer("duration_ms").notNull(),
+    /** Pool account name. */
+    account: text("account"),
+    createdAt: createdAt(),
+  },
+  (t) => [index("ai_runs_user_task_created_idx").on(t.userId, t.task, t.createdAt)],
 );

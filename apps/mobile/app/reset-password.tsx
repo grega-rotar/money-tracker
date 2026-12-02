@@ -1,6 +1,8 @@
 import { router, useLocalSearchParams } from "expo-router";
 import { useState } from "react";
-import { Body, Button, ErrorText, Heading, LinkText, Screen, TextField } from "../components/ui";
+import { AuthScreen, PasswordField } from "../components/AuthScreen";
+import { SuccessCheck } from "../components/motion";
+import { Body, Button, ErrorText, Heading, LinkText } from "../components/ui";
 import { authClient } from "../lib/auth-client";
 import { authErrorMessage } from "../lib/auth-errors";
 
@@ -42,35 +44,28 @@ export default function ResetPasswordScreen() {
 
   if (done) {
     return (
-      <Screen>
+      <AuthScreen top={<SuccessCheck />}>
         <Heading>Password changed</Heading>
         <Body>You can now log in with your new password.</Body>
-        <LinkText onPress={() => router.replace("/login")}>Go to Log in</LinkText>
-      </Screen>
+        <LinkText align="center" onPress={() => router.replace("/login")}>Go to Log in</LinkText>
+      </AuthScreen>
     );
   }
 
   return (
-    <Screen>
+    <AuthScreen>
       <Heading>Choose a new password</Heading>
-      <TextField
-        label="New password"
-        value={password}
-        onChangeText={setPassword}
-        secureTextEntry
-        autoComplete="new-password"
-      />
-      <TextField
+      <PasswordField label="New password" value={password} onChangeText={setPassword} autoComplete="new-password" />
+      <PasswordField
         label="Confirm password"
         value={confirm}
         onChangeText={setConfirm}
-        secureTextEntry
         autoComplete="new-password"
         error={mismatch ? "Passwords don't match" : null}
         onSubmitEditing={submit}
       />
       {formError ? <ErrorText>{formError}</ErrorText> : null}
       <Button title="Change password" onPress={submit} loading={loading} />
-    </Screen>
+    </AuthScreen>
   );
 }

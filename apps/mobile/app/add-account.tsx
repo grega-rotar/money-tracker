@@ -4,7 +4,7 @@ import { router } from "expo-router";
 import { useState } from "react";
 import { Chips } from "../components/Chips";
 import { useToast } from "../components/Toast";
-import { Button, ErrorText, Heading, Screen, TextField } from "../components/ui";
+import { Button, ErrorText, MODAL_SAFE_TOP, Screen, SheetHeader, TextField } from "../components/ui";
 import { api, ApiError } from "../lib/api";
 import type { Account } from "../lib/types";
 
@@ -37,8 +37,17 @@ export default function AddAccountScreen() {
   }
 
   return (
-    <Screen>
-      <Heading>Add account</Heading>
+    <Screen
+      safeTop={MODAL_SAFE_TOP}
+      header={<SheetHeader title="Add account" onClose={() => router.back()} />}
+      footer={
+        <>
+          {error ? <ErrorText>{error}</ErrorText> : null}
+          <Button title="Save" onPress={submit} loading={save.isPending} />
+          <Button title="Cancel" variant="ghost" onPress={() => router.back()} />
+        </>
+      }
+    >
       <TextField label="Name" value={name} onChangeText={setName} placeholder="Revolut EUR" maxLength={60} />
       <Chips
         label="Currency"
@@ -48,6 +57,7 @@ export default function AddAccountScreen() {
       />
       <TextField
         label="Opening balance"
+        variant="amount"
         value={opening}
         onChangeText={setOpening}
         placeholder="0.00"
@@ -55,9 +65,6 @@ export default function AddAccountScreen() {
         inputMode="decimal"
         onSubmitEditing={submit}
       />
-      {error ? <ErrorText>{error}</ErrorText> : null}
-      <Button title="Save" onPress={submit} loading={save.isPending} />
-      <Button title="Cancel" variant="secondary" onPress={() => router.back()} />
     </Screen>
   );
 }

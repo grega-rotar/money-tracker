@@ -1,16 +1,51 @@
 import Ionicons from "@expo/vector-icons/Ionicons";
-import { addMonths, formatMoney, formatMonth, formatSignedMoney, isValidMonth, monthOf } from "@money/core";
+import { formatMonth, formatSignedMoney, formatMoney, isValidMonth, monthOf } from "@money/core";
 import { useQuery } from "@tanstack/react-query";
 import { router, useLocalSearchParams } from "expo-router";
-import { Pressable, StyleSheet, Text, View } from "react-native";
+import { StyleSheet, Text, View } from "react-native";
+import { BalanceHeader, spendDelta, StatPill } from "../../components/BalanceHeader";
 import { CategoryChart } from "../../components/CategoryChart";
-import { EmptyState, InlineRetry, SkeletonRows } from "../../components/States";
+import { InsightsCard } from "../../components/insights/InsightsCard";
+import { MonthSwitcher } from "../../components/MonthSwitcher";
+import { FadeIn, PressableScale } from "../../components/motion";
+import { Banner, EmptyState, InlineRetry, SkeletonBlock, SkeletonCard } from "../../components/States";
 import { TrendChart } from "../../components/TrendChart";
-import { Body, Screen } from "../../components/ui";
+import { Button, Card, IconButton, Screen, SectionLabel } from "../../components/ui";
 import { api } from "../../lib/api";
-import { useBankConnections } from "../../lib/queries";
+import type { IoniconName } from "../../lib/category-style";
+import { useAiStatus, useBankConnections, useCategories } from "../../lib/queries";
 import { useColors } from "../../lib/theme";
+import { type } from "../../lib/tokens";
 import type { Summary } from "../../lib/types";
+
+function greeting(): string {
+  const h = new Date().getHours();
+  return h < 5 ? "Good evening" : h < 12 ? "Good morning" : h < 18 ? "Good afternoon" : "Good evening";
+}
+
+function QuickAction({
+  icon,
+  label,
+  accessibilityLabel,
+  onPress,
+  iconColor,
+}: {
+  icon: IoniconName;
+  label: string;
+  accessibilityLabel: string;
+  onPress: () => void;
+  iconColor?: string;
+}) {
+  const c = useColors();
+  return (
+    <PressableScale accessibilityRole="button" accessibilityLabel={accessibilityLabel} onPress={onPress} scaleTo={0.94} style={styles.action}>
+      <View style={[styles.actionCircle, { backgroundColor: c.surface2 }]}>
+        <Ionicons name={icon} size={26} color={iconColor ?? c.text} />
+      </View>
+      <Text style={[type.caption, { color: c.text, fontWeight: "600" }]}>{label}</Text>
+    </PressableScale>
+  );
+}
 
 export default function HomeScreen() {
   const c = useColors();
@@ -19,86 +54,126 @@ export default function HomeScreen() {
   const summary = useQuery({
     queryKey: ["summary", { month }],
     queryFn: () => api<Summary>(`/summary?month=${month}`),
+    placeholderData: (prev) => prev,
   });
   const banks = useBankConnections();
+  const categories = useCategories();
+  const ai = useAiStatus();
   const expired = banks.data?.find((b) => b.status === "expired");
   const setMonth = (m: string) => router.setParams({ month: m });
   const add = () => router.push({ pathname: "/transaction/new", params: { month } });
+  const upload = () => router.push("/smart-import");
+  const insights = () => router.push({ pathname: "/insights", params: { month } });
+  const icons = Object.fromEntries((categories.data ?? []).map((cat) => [cat.id, cat.icon]));
+  // Previous month's data stays on screen (dimmed) while the new month loads.
+  const data = summary.data && summary.data.month === month ? summary.data : undefined;
+  const stale = summary.isPlaceholderData;
 
   return (
     <Screen>
-      <View style={styles.header}>
-        <Pressable accessibilityRole="button" accessibilityLabel="Previous month" onPress={() => setMonth(addMonths(month, -1))} hitSlop={10}>
-          <Ionicons name="chevron-back" size={22} color={c.text} />
-        </Pressable>
-        <Text accessibilityRole="header" style={[styles.title, { color: c.text }]}>
-          {formatMonth(month)}
-        </Text>
-        <Pressable accessibilityRole="button" accessibilityLabel="Next month" onPress={() => setMonth(addMonths(month, 1))} hitSlop={10}>
-          <Ionicons name="chevron-forward" size={22} color={c.text} />
-        </Pressable>
+      <View style={styles.topBar}>
+        <Text style={[type.callout, { color: c.muted, flex: 1 }]}>{greeting()}</Text>
+        {ai.available ? <IconButton icon="sparkles" iconColor={c.ai} accessibilityLabel="Insights" onPress={insights} /> : null}
       </View>
+      <MonthSwitcher month={month} onChange={setMonth} />
 
       {expired ? (
-        <Pressable
-          accessibilityRole="link"
-          onPress={() => router.push("/settings/banks")}
-          style={[styles.banner, { backgroundColor: c.surface, borderColor: c.danger }]}
-        >
-          <Text style={{ color: c.danger, fontSize: 15, fontWeight: "600" }}>
-            {`${expired.institutionName} connection expired — Reconnect`}
-          </Text>
-        </Pressable>
+        <Banner text={`${expired.institutionName} connection expired — Reconnect`} onPress={() => router.push("/settings/banks")} />
       ) : null}
       {summary.isPending ? (
-        <SkeletonRows count={3} />
+        <View style={{ gap: 16 }}>
+          <SkeletonBlock height={110} />
+          <View style={styles.actions}>
+            {[0, 1, 2].map((i) => (
+              <View key={i} style={[styles.actionCircle, { backgroundColor: c.surface2 }]} />
+            ))}
+          </View>
+          <SkeletonCard lines={4} />
+        </View>
       ) : summary.isError ? (
         <InlineRetry what="the summary" onRetry={() => summary.refetch()} />
       ) : !summary.data.hasTransactions ? (
-        <EmptyState message="No transactions yet" action="Add transaction" onAction={add} />
-      ) : summary.data.income === 0 && summary.data.spent === 0 ? (
-        <EmptyState message={`No transactions in ${formatMonth(month)}`} action="Add transaction" onAction={add} />
+        <EmptyState
+          message="No transactions yet"
+          hint="Add one by hand or upload a bank statement."
+          action="Add transaction"
+          onAction={add}
+        >
+          {ai.available ? <Button title="Upload a statement" variant="secondary" icon="cloud-upload-outline" onPress={upload} /> : null}
+        </EmptyState>
+      ) : !data || (data.income === 0 && data.spent === 0 && !stale) ? (
+        data ? (
+          <EmptyState message={`No transactions in ${formatMonth(month)}`} action="Add transaction" onAction={add} />
+        ) : (
+          <SkeletonBlock height={110} />
+        )
       ) : (
-        <>
-          <View style={styles.totals}>
-            <Text style={[styles.spent, { color: c.text }]}>{`Spent ${formatMoney(summary.data.spent, summary.data.currency)}`}</Text>
-            <View style={styles.row}>
-              <Text style={[styles.secondary, { color: c.income }]}>{`Income ${formatMoney(summary.data.income, summary.data.currency)}`}</Text>
-              <Text style={[styles.secondary, { color: c.text }]}>{`Net ${formatSignedMoney(summary.data.net, summary.data.currency)}`}</Text>
-            </View>
-          </View>
-          {summary.data.byCategory.length ? (
-            <View style={[styles.card, { borderColor: c.border }]}>
-              <Body muted>Spending by category</Body>
-              <CategoryChart
-                items={summary.data.byCategory}
-                currency={summary.data.currency}
-                onSelect={(item) =>
-                  router.push({
-                    pathname: "/transactions",
-                    params: item.categoryId ? { month, category: item.categoryId } : { month },
-                  })
-                }
-              />
-            </View>
+        <View style={{ gap: 16, opacity: stale ? 0.4 : 1 }}>
+          <FadeIn>
+            <BalanceHeader
+              overline={formatMonth(month)}
+              label="Spent"
+              value={data.spent}
+              currency={data.currency}
+              delta={spendDelta(data.trend, month, data.currency)}
+            >
+              <View style={styles.pills}>
+                <StatPill label="Income" value={formatMoney(data.income, data.currency)} color={c.incomeText} />
+                <StatPill label="Net" value={formatSignedMoney(data.net, data.currency)} />
+              </View>
+            </BalanceHeader>
+          </FadeIn>
+          <FadeIn delay={60} style={styles.actions}>
+            <QuickAction icon="add" label="New" accessibilityLabel="New transaction" onPress={add} />
+            {ai.available ? (
+              <>
+                <QuickAction icon="cloud-upload-outline" label="Upload" accessibilityLabel="Upload a statement or receipt" onPress={upload} />
+                <QuickAction icon="sparkles" label="Insights" accessibilityLabel="See insights" onPress={insights} iconColor={c.ai} />
+              </>
+            ) : (
+              <>
+                <QuickAction icon="document-text-outline" label="Import CSV" accessibilityLabel="Import CSV" onPress={() => router.push("/import")} />
+                <QuickAction icon="pie-chart-outline" label="Budgets" accessibilityLabel="Budgets" onPress={() => router.push({ pathname: "/budgets", params: { month } })} />
+              </>
+            )}
+          </FadeIn>
+          {ai.available ? <InsightsCard month={month} /> : null}
+          {data.byCategory.length ? (
+            <>
+              <SectionLabel>Where it went</SectionLabel>
+              <FadeIn delay={120}>
+                <Card>
+                  <CategoryChart
+                    items={data.byCategory}
+                    currency={data.currency}
+                    icons={icons}
+                    onSelect={(item) =>
+                      router.push({
+                        pathname: "/transactions",
+                        params: item.categoryId ? { month, category: item.categoryId } : { month },
+                      })
+                    }
+                  />
+                </Card>
+              </FadeIn>
+            </>
           ) : null}
-          <View style={[styles.card, { borderColor: c.border }]}>
-            <Body muted>Last 6 months</Body>
-            <TrendChart trend={summary.data.trend} currency={summary.data.currency} />
-          </View>
-        </>
+          <SectionLabel>Last 6 months</SectionLabel>
+          <FadeIn delay={180}>
+            <Card>
+              <TrendChart trend={data.trend} currency={data.currency} selected={month} onSelectMonth={setMonth} />
+            </Card>
+          </FadeIn>
+        </View>
       )}
     </Screen>
   );
 }
 
 const styles = StyleSheet.create({
-  header: { flexDirection: "row", alignItems: "center", gap: 10 },
-  title: { fontSize: 24, fontWeight: "700" },
-  totals: { gap: 4 },
-  spent: { fontSize: 28, fontWeight: "700", fontVariant: ["tabular-nums"] },
-  row: { flexDirection: "row", gap: 16, flexWrap: "wrap" },
-  secondary: { fontSize: 16, fontVariant: ["tabular-nums"] },
-  card: { borderWidth: 1, borderRadius: 12, padding: 16, gap: 12 },
-  banner: { borderWidth: 1, borderRadius: 10, padding: 12 },
+  topBar: { flexDirection: "row", alignItems: "center", minHeight: 44, paddingHorizontal: 4, marginBottom: -12 },
+  pills: { flexDirection: "row", gap: 8, flexWrap: "wrap", marginTop: 4 },
+  actions: { flexDirection: "row", justifyContent: "space-around", gap: 8 },
+  action: { alignItems: "center", gap: 8, minWidth: 72, paddingVertical: 4 },
+  actionCircle: { width: 64, height: 64, borderRadius: 32, alignItems: "center", justifyContent: "center" },
 });

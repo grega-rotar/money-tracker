@@ -71,7 +71,7 @@ export interface NewTransaction {
   description: string;
   categoryId: string | null;
   categorySource: string | null;
-  source: "manual" | "csv" | "bank";
+  source: "manual" | "csv" | "bank" | "smart";
   note?: string | null;
   isTransfer?: boolean;
   dedupeKey?: string | null;

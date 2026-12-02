@@ -6,6 +6,8 @@ export class ApiError extends Error {
   constructor(
     readonly status: number,
     message: string,
+    /** The server's machine-readable `code` (AI_UNAVAILABLE, RATE_LIMITED, ...), if any. */
+    readonly code?: string,
   ) {
     super(message);
   }
@@ -35,6 +37,6 @@ export async function api<T>(path: string, opts: { method?: string; body?: unkno
   });
   if (res.status === 204) return undefined as T;
   const data = await res.json().catch(() => null);
-  if (!res.ok) throw new ApiError(res.status, (data && data.error) || "Something went wrong. Try again.");
+  if (!res.ok) throw new ApiError(res.status, (data && data.error) || "Something went wrong. Try again.", data?.code);
   return data as T;
 }

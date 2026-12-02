@@ -5,3 +5,7 @@ export * from "./currency";
 export * from "./categorise";
 export * from "./fx";
 export * from "./recurring";
+export * from "./ai-text";
+export * from "./ai-json";
+export * from "./ai-extract";
+export * from "./insights";

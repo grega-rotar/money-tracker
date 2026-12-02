@@ -18,6 +18,9 @@ const EXPECTED_TABLES = [
   "bank_connections",
   "imports",
   "recurring_series",
+  "import_drafts",
+  "ai_insights",
+  "ai_runs",
 ];
 
 describe("migrations", () => {
@@ -29,7 +32,7 @@ describe("migrations", () => {
     await t.close();
   });
 
-  it("create exactly the 14 expected tables on an empty database", async () => {
+  it("create exactly the 17 expected tables on an empty database", async () => {
     const before = await t.db.execute<{ table_name: string }>(
       sql`select table_name from information_schema.tables where table_schema = 'public'`,
     );

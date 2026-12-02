@@ -1,0 +1,46 @@
+// A small stand-in for react-native-reanimated under Jest. Reanimated 4.7's own mock
+// initialises its native module and throws in Jest, so this covers the APIs the app
+// uses: every animation resolves to its end value at once.
+import { Easing as RNEasing, Pressable, ScrollView, Text, View } from "react-native";
+
+const id = <T,>(x: T) => x;
+const builder = (): unknown =>
+  new Proxy(
+    {},
+    {
+      get: () => () => builder(),
+    },
+  );
+
+const Animated = {
+  View,
+  Text,
+  ScrollView,
+  Pressable,
+  createAnimatedComponent: id,
+};
+
+module.exports = {
+  __esModule: true,
+  default: Animated,
+  ...Animated,
+  useSharedValue: <T,>(value: T) => {
+    const sv = { value, set: (v: T) => void (sv.value = v), get: () => sv.value };
+    return sv;
+  },
+  useAnimatedStyle: (fn: () => object) => fn(),
+  useReducedMotion: () => false,
+  withTiming: id,
+  withSpring: id,
+  withDelay: (_ms: number, v: unknown) => v,
+  withRepeat: id,
+  withSequence: (...v: unknown[]) => v[v.length - 1],
+  cancelAnimation: () => undefined,
+  runOnJS: id,
+  Easing: { ...RNEasing, bezier: () => (t: number) => t, linear: (t: number) => t },
+  ReduceMotion: { System: "system", Always: "always", Never: "never" },
+  FadeOut: builder(),
+  FadeIn: builder(),
+  ZoomIn: builder(),
+  LinearTransition: builder(),
+};

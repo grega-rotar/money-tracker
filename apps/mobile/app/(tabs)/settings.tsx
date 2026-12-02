@@ -1,17 +1,63 @@
+import Ionicons from "@expo/vector-icons/Ionicons";
 import { COMMON_CURRENCIES } from "@money/core";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { router } from "expo-router";
-import { Platform } from "react-native";
-import { Body, Button, Heading, Screen } from "../../components/ui";
+import { useState } from "react";
+import { Platform, StyleSheet, Text, View } from "react-native";
+import { BottomSheet } from "../../components/BottomSheet";
 import { Chips } from "../../components/Chips";
+import { MerchantAvatar } from "../../components/MerchantAvatar";
+import { FadeIn, PressableScale } from "../../components/motion";
 import { useToast } from "../../components/Toast";
+import { Card, Heading, ListGroup, Screen, SectionLabel } from "../../components/ui";
 import { api } from "../../lib/api";
 import { authClient } from "../../lib/auth-client";
+import type { IoniconName } from "../../lib/category-style";
+import { useAiStatus } from "../../lib/queries";
+import { useColors } from "../../lib/theme";
+import { radius, type } from "../../lib/tokens";
+
+function SettingRow({
+  icon,
+  label,
+  value,
+  onPress,
+  tone = "default",
+}: {
+  icon: IoniconName;
+  label: string;
+  value?: string;
+  onPress: () => void;
+  tone?: "default" | "danger" | "ai";
+}) {
+  const c = useColors();
+  const ink = tone === "danger" ? c.danger : tone === "ai" ? c.ai : c.text;
+  const tile = tone === "danger" ? c.dangerSoft : tone === "ai" ? c.aiSoft : c.surface2;
+  return (
+    <PressableScale
+      accessibilityRole="button"
+      accessibilityLabel={label}
+      onPress={onPress}
+      scaleTo={0.99}
+      style={({ pressed }) => [styles.row, { backgroundColor: pressed ? c.surface3 : "transparent" }]}
+    >
+      <View style={[styles.iconTile, { backgroundColor: tile }]}>
+        <Ionicons name={icon} size={18} color={ink} />
+      </View>
+      <Text style={[type.body, { color: tone === "danger" ? c.danger : c.text, flex: 1, fontWeight: "500" }]}>{label}</Text>
+      {value ? <Text style={[type.callout, { color: c.muted }]}>{value}</Text> : null}
+      {tone === "danger" ? null : <Ionicons name="chevron-forward" size={16} color={c.muted} />}
+    </PressableScale>
+  );
+}
 
 export default function SettingsScreen() {
+  const c = useColors();
   const queryClient = useQueryClient();
   const { data: session } = authClient.useSession();
   const toast = useToast();
+  const ai = useAiStatus();
+  const [picking, setPicking] = useState(false);
   const me = useQuery({
     queryKey: ["me"],
     queryFn: () => api<{ email: string; baseCurrency: string }>("/me"),
@@ -34,27 +80,74 @@ export default function SettingsScreen() {
     queryClient.clear();
   }
 
+  const email = session?.user.email;
+  const ROW_INSET = 60;
+
   return (
     <Screen>
       <Heading>Settings</Heading>
-      {session ? <Body muted>Signed in as {session.user.email}</Body> : null}
-      {me.data ? (
-        <Chips
-          label="Base currency"
-          options={COMMON_CURRENCIES.map((cur) => ({ value: cur, label: cur }))}
-          value={me.data.baseCurrency}
-          onChange={(cur) => setBase.mutate(cur)}
-        />
+      {email ? (
+        <FadeIn>
+          <Card style={styles.profile}>
+            <MerchantAvatar name={email.split("@")[0]!.replace(/[._-]/g, " ")} size={48} />
+            <Text style={[type.body, { color: c.muted, flex: 1 }]} numberOfLines={2}>
+              Signed in as {email}
+            </Text>
+          </Card>
+        </FadeIn>
       ) : null}
-      <Button title="Banks" variant="secondary" onPress={() => router.push("/settings/banks")} />
-      <Button title="Import Revolut CSV" variant="secondary" onPress={() => router.push("/import")} />
-      <Button title="Categories" variant="secondary" onPress={() => router.push("/categories")} />
-      <Button title="Recurring payments" variant="secondary" onPress={() => router.push("/recurring")} />
+
+      <SectionLabel>Money</SectionLabel>
+      <ListGroup inset={ROW_INSET}>
+        {me.data ? (
+          <SettingRow icon="cash-outline" label="Base currency" value={me.data.baseCurrency} onPress={() => setPicking(true)} />
+        ) : null}
+        <SettingRow icon="grid-outline" label="Categories" onPress={() => router.push("/categories")} />
+        <SettingRow icon="repeat" label="Recurring payments" onPress={() => router.push("/recurring")} />
+      </ListGroup>
+
+      <SectionLabel>Import and banks</SectionLabel>
+      <ListGroup inset={ROW_INSET}>
+        {ai.available ? <SettingRow icon="sparkles" tone="ai" label="Smart import" onPress={() => router.push("/smart-import")} /> : null}
+        <SettingRow icon="document-text-outline" label="Import Revolut CSV" onPress={() => router.push("/import")} />
+        <SettingRow icon="business-outline" label="Banks" onPress={() => router.push("/settings/banks")} />
+      </ListGroup>
+
       {Platform.OS === "web" ? (
-        <Button title="Export CSV" variant="secondary" onPress={() => window.location.assign("/api/export.csv")} />
+        <>
+          <SectionLabel>Your data</SectionLabel>
+          <ListGroup inset={ROW_INSET}>
+            <SettingRow icon="download-outline" label="Export CSV" onPress={() => window.location.assign("/api/export.csv")} />
+          </ListGroup>
+        </>
       ) : null}
-      <Button title="Log out" variant="secondary" onPress={logOut} />
-      <Button title="Delete account" variant="danger" onPress={() => router.push("/delete-account")} />
+
+      <SectionLabel>Account</SectionLabel>
+      <ListGroup inset={ROW_INSET}>
+        <SettingRow icon="log-out-outline" label="Log out" onPress={logOut} />
+        <SettingRow icon="trash-outline" tone="danger" label="Delete account" onPress={() => router.push("/delete-account")} />
+      </ListGroup>
+
+      <BottomSheet visible={picking} onClose={() => setPicking(false)} title="Base currency">
+        <Text style={[type.body, { color: c.muted }]}>Totals, budgets and charts use this currency.</Text>
+        {me.data ? (
+          <Chips
+            label="Base currency"
+            options={COMMON_CURRENCIES.map((cur) => ({ value: cur, label: cur }))}
+            value={me.data.baseCurrency}
+            onChange={(cur) => {
+              setPicking(false);
+              if (cur !== me.data.baseCurrency) setBase.mutate(cur);
+            }}
+          />
+        ) : null}
+      </BottomSheet>
     </Screen>
   );
 }
+
+const styles = StyleSheet.create({
+  row: { flexDirection: "row", alignItems: "center", gap: 12, minHeight: 56, paddingHorizontal: 16 },
+  iconTile: { width: 32, height: 32, borderRadius: radius.sm + 2, alignItems: "center", justifyContent: "center" },
+  profile: { flexDirection: "row", alignItems: "center", gap: 14, padding: 16 },
+});

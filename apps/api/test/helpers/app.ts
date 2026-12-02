@@ -7,6 +7,7 @@ import { createOutbox, type Mailer } from "../../src/mail";
 import type { BankProvider } from "../../src/bank/provider";
 import { MockEnableBanking } from "../mocks/enable-banking";
 import { bankRevoker } from "../../src/services/bank-revoke";
+import type { AiDeps } from "../../src/routes/ai";
 
 export const TEST_ORIGIN = "https://rovia.net";
 export const TEST_SECRET = "test-secret-test-secret-test-secret-0123456789";
@@ -26,6 +27,8 @@ export interface TestAppOptions {
   mailer?: Mailer;
   logError?: (message: string, meta: Record<string, unknown>) => void;
   bank?: BankProvider;
+  /** AI features; off when absent (the default), so existing suites are unchanged. */
+  ai?: AiDeps;
 }
 
 export function createTestApp(db: Db, opts: TestAppOptions = {}) {
@@ -39,7 +42,7 @@ export function createTestApp(db: Db, opts: TestAppOptions = {}) {
     mailer: opts.mailer ?? outbox,
     logError: opts.logError ?? (() => undefined),
   });
-  const app = createApp({ db, auth, bank, bankTokenKey: TEST_BANK_TOKEN_KEY, publicUrl: TEST_ORIGIN });
+  const app = createApp({ db, auth, bank, bankTokenKey: TEST_BANK_TOKEN_KEY, publicUrl: TEST_ORIGIN, ai: opts.ai });
   return { app, auth, outbox, bank };
 }
 

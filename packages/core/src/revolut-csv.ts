@@ -1,6 +1,6 @@
 import { createHash } from "node:crypto";
 import { normaliseMerchant } from "./categorise";
-import { currencyDigits } from "./money";
+import { decimalToMinor } from "./money";
 
 /**
  * Revolut statement export (2026 format):
@@ -60,13 +60,11 @@ function parseRecords(text: string): string[][] {
   return records.filter((r) => r.some((f) => f.trim() !== ""));
 }
 
-/** "-42.50" → -4250 for a 2-decimal currency, without floating point. */
-function decimalToMinor(value: string, currency: string, column: string, line: number): number {
-  const m = value.trim().match(/^([+-])?(\d+)(?:\.(\d+))?$/);
-  const digits = currencyDigits(currency);
-  if (!m || (m[3] ?? "").length > digits) throw new RevolutCsvError(`Invalid ${column} on line ${line}: ${value}`);
-  const minor = Number(m[2]) * 10 ** digits + Number((m[3] ?? "").padEnd(digits, "0") || "0");
-  return m[1] === "-" ? -minor : minor;
+/** decimalToMinor with the parser's error message. */
+function toMinor(value: string, currency: string, column: string, line: number): number {
+  const minor = decimalToMinor(value, currency);
+  if (minor === null) throw new RevolutCsvError(`Invalid ${column} on line ${line}: ${value}`);
+  return minor;
 }
 
 /** Parses every row of a Revolut CSV statement. Throws RevolutCsvError on bad input. */
@@ -83,8 +81,8 @@ export function parseRevolutCsv(text: string): RevolutRow[] {
     const line = i + 2;
     const currency = get(r, "Currency").toUpperCase();
     if (!/^[A-Z]{3}$/.test(currency)) throw new RevolutCsvError(`Invalid Currency on line ${line}: ${currency}`);
-    const amount = decimalToMinor(get(r, "Amount"), currency, "Amount", line);
-    const fee = get(r, "Fee") === "" ? 0 : decimalToMinor(get(r, "Fee"), currency, "Fee", line);
+    const amount = toMinor(get(r, "Amount"), currency, "Amount", line);
+    const fee = get(r, "Fee") === "" ? 0 : toMinor(get(r, "Fee"), currency, "Fee", line);
     const type = get(r, "Type");
     return {
       type,

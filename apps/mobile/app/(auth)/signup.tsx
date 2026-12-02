@@ -1,6 +1,9 @@
 import { router } from "expo-router";
 import { useState } from "react";
-import { Body, Button, ErrorText, Heading, LinkText, Screen, TextField } from "../../components/ui";
+import { View } from "react-native";
+import { AuthScreen, PasswordField } from "../../components/AuthScreen";
+import { SuccessCheck } from "../../components/motion";
+import { Body, Button, ErrorText, Heading, LinkText, TextField } from "../../components/ui";
 import { authClient } from "../../lib/auth-client";
 import { authErrorMessage } from "../../lib/auth-errors";
 import { isValidEmail } from "../../lib/validation";
@@ -45,19 +48,19 @@ export default function SignupScreen() {
 
   if (sentTo) {
     return (
-      <Screen>
+      <AuthScreen top={<SuccessCheck />}>
         <Heading>Check your email</Heading>
         <Body>We sent a link to {sentTo}</Body>
         <Body muted>Open it on this device to confirm your email and log in.</Body>
         <Button title="Resend email" variant="secondary" onPress={resend} />
         {resent ? <Body muted>{resent}</Body> : null}
-        <LinkText onPress={() => router.replace("/login")}>Back to Log in</LinkText>
-      </Screen>
+        <LinkText align="center" onPress={() => router.replace("/login")}>Back to Log in</LinkText>
+      </AuthScreen>
     );
   }
 
   return (
-    <Screen>
+    <AuthScreen>
       <Heading>Create your account</Heading>
       <TextField
         label="Email"
@@ -67,20 +70,16 @@ export default function SignupScreen() {
         autoComplete="email"
         keyboardType="email-address"
         inputMode="email"
+        placeholder="you@example.com"
         error={emailError}
       />
-      <TextField
-        label="Password"
-        value={password}
-        onChangeText={setPassword}
-        secureTextEntry
-        autoComplete="new-password"
-        onSubmitEditing={submit}
-      />
-      <Body muted>At least 10 characters.</Body>
+      <View style={{ gap: 6 }}>
+        <PasswordField label="Password" value={password} onChangeText={setPassword} autoComplete="new-password" onSubmitEditing={submit} />
+        <Body muted>At least 10 characters.</Body>
+      </View>
       {formError ? <ErrorText>{formError}</ErrorText> : null}
       <Button title="Sign up" onPress={submit} loading={loading} />
-      <LinkText onPress={() => router.replace("/login")}>Already have an account? Log in</LinkText>
-    </Screen>
+      <LinkText align="center" onPress={() => router.replace("/login")}>Already have an account? Log in</LinkText>
+    </AuthScreen>
   );
 }

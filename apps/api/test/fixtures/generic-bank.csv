@@ -1,0 +1,7 @@
+# institution: Revolut
+date,amount,currency,description,category
+2026-11-02,-42.50,EUR,Mercator,Groceries
+2026-11-24,-19.90,EUR,LIDL LJUBLJANA 4411,
+2026-11-25,-35.00,EUR,Kino Dvor,Entertainment
+2026-11-27,-7.20,EUR,Pekarna Osem,Eating out
+2026-11-28,150.00,EUR,Refund from friend,

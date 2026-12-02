@@ -23,3 +23,32 @@ describe("formatSignedMoney", () => {
     expect(formatSignedMoney(-12999, "USD")).toBe("−US$129.99");
   });
 });
+
+describe("decimalToMinor", () => {
+  it("converts signed decimal strings to minor units", async () => {
+    const { decimalToMinor } = await import("./money");
+    expect(decimalToMinor("-42.50", "EUR")).toBe(-4250);
+    expect(decimalToMinor("7", "EUR")).toBe(700);
+    expect(decimalToMinor("+0.5", "EUR")).toBe(50);
+  });
+
+  it("rejects more fraction digits than the currency has", async () => {
+    const { decimalToMinor } = await import("./money");
+    expect(decimalToMinor("1.234", "EUR")).toBeNull();
+    expect(decimalToMinor("1.5", "JPY")).toBeNull();
+  });
+
+  it("uses the currency's digits: JPY has none", async () => {
+    const { decimalToMinor } = await import("./money");
+    expect(decimalToMinor("1200", "JPY")).toBe(1200);
+  });
+
+  it("rejects exponents, empty strings and other text", async () => {
+    const { decimalToMinor } = await import("./money");
+    expect(decimalToMinor("1e3", "EUR")).toBeNull();
+    expect(decimalToMinor("", "EUR")).toBeNull();
+    expect(decimalToMinor("12,50", "EUR")).toBeNull();
+    expect(decimalToMinor("1.", "EUR")).toBeNull();
+    expect(decimalToMinor("99999999999999999999", "EUR")).toBeNull();
+  });
+});

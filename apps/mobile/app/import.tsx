@@ -1,13 +1,17 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import * as DocumentPicker from "expo-document-picker";
 import { useState } from "react";
+import Ionicons from "@expo/vector-icons/Ionicons";
+import { router } from "expo-router";
 import { Platform, StyleSheet, Text, View } from "react-native";
-import { Chips } from "../components/Chips";
+import { FadeIn, SuccessCheck } from "../components/motion";
+import { AccountPills } from "../components/Pill";
 import { InlineRetry, SkeletonRows } from "../components/States";
-import { Body, Button, ErrorText, Heading, Screen } from "../components/ui";
+import { Body, Button, Card, ErrorText, LinkText, MODAL_SAFE_TOP, Screen, SheetHeader } from "../components/ui";
 import { api, ApiError } from "../lib/api";
-import { TRANSACTION_DEPENDENT_KEYS, useAccounts } from "../lib/queries";
+import { TRANSACTION_DEPENDENT_KEYS, useAccounts, useAiStatus } from "../lib/queries";
 import { useColors } from "../lib/theme";
+import { radius, type } from "../lib/tokens";
 
 interface ImportResult {
   imported: number;
@@ -19,6 +23,7 @@ export default function ImportScreen() {
   const c = useColors();
   const queryClient = useQueryClient();
   const accounts = useAccounts();
+  const ai = useAiStatus();
   const [accountId, setAccountId] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [result, setResult] = useState<ImportResult | null>(null);
@@ -51,17 +56,29 @@ export default function ImportScreen() {
   }
 
   return (
-    <Screen>
-      <Heading>Import Revolut CSV</Heading>
-      <Body muted>Revolut app → Account → Statement → Excel/CSV</Body>
+    <Screen
+      safeTop={MODAL_SAFE_TOP}
+      header={<SheetHeader title="Import Revolut CSV" onClose={() => router.back()} />}
+      footer={
+        <>
+          {error ? <ErrorText>{error}</ErrorText> : null}
+          <Button title="Choose CSV file" icon="document-attach-outline" onPress={choose} loading={upload.isPending} />
+        </>
+      }
+    >
+      <View style={[styles.hint, { backgroundColor: c.surface2 }]}>
+        <Ionicons name="information-circle-outline" size={20} color={c.muted} />
+        <View style={{ flex: 1 }}>
+          <Body muted>Revolut app → Account → Statement → Excel/CSV</Body>
+        </View>
+      </View>
       {accounts.isPending ? (
         <SkeletonRows count={2} />
       ) : accounts.isError ? (
         <InlineRetry what="accounts" onRetry={() => accounts.refetch()} />
       ) : (
-        <Chips
-          label="Account"
-          options={accounts.data.map((a) => ({ value: a.id, label: a.name }))}
+        <AccountPills
+          accounts={accounts.data}
           value={accountId}
           onChange={(v) => {
             setAccountId(v);
@@ -69,19 +86,26 @@ export default function ImportScreen() {
           }}
         />
       )}
-      {error ? <ErrorText>{error}</ErrorText> : null}
-      <Button title="Choose CSV file" onPress={choose} loading={upload.isPending} />
       {result ? (
-        <View testID="import-result" style={[styles.card, { borderColor: c.border, backgroundColor: c.surface }]}>
-          <Text style={{ color: c.text, fontSize: 16, fontWeight: "600" }}>
-            {`${result.imported} imported · ${result.duplicates} duplicates · ${result.skipped} skipped (pending or reverted)`}
-          </Text>
-        </View>
+        <FadeIn>
+          <Card testID="import-result" style={styles.result}>
+            <SuccessCheck size={56} />
+            <Text style={[type.headline, { color: c.text, textAlign: "center" }]}>
+              {`${result.imported} imported · ${result.duplicates} duplicates · ${result.skipped} skipped (pending or reverted)`}
+            </Text>
+          </Card>
+        </FadeIn>
+      ) : null}
+      {ai.available ? (
+        <LinkText align="center" onPress={() => router.push("/smart-import")}>
+          Try Smart import for other banks, PDFs or photos
+        </LinkText>
       ) : null}
     </Screen>
   );
 }
 
 const styles = StyleSheet.create({
-  card: { borderWidth: 1, borderRadius: 12, padding: 16 },
+  hint: { flexDirection: "row", alignItems: "center", gap: 10, padding: 14, borderRadius: radius.lg },
+  result: { alignItems: "center", gap: 12 },
 });
