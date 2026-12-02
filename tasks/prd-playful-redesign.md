@@ -19,7 +19,7 @@ It takes from two internal references (exact sources in §8.1):
 - **Armirana Zemljina:** one loud accent on a calm base, an overshoot "snap" easing `cubic-bezier(.34,1.56,.64,1)`, masked line-rise headlines, and a full reduced-motion kill switch.
 - **ProcessSpace:** a contrast guard on colour tokens, and design rules enforced by lint `no-restricted-syntax`.
 
-It also delivers a real **app logo** ("Slot Coin") on every platform surface, and replaces every `sparkles` use with an animated **AI mark** ("Neural Coin") that has idle, thinking and done states.
+It also delivers a real **app logo** ("Line M") on every platform surface, and replaces every `sparkles` use with an animated **AI mark** ("Bot Buddy") that has idle, thinking and done states.
 
 Scope: `apps/mobile` (Android, iOS and web from one Expo codebase), plus **one** read-only API route (`GET /api/streak`) that the streak needs. That route is conditional on §11 Q0. No new tables, no migrations, no changes to AI, import or bank behaviour.
 
@@ -52,7 +52,7 @@ The questions were skipped at the user's request. Every assumption is listed in 
 - **Streak:** the number of consecutive local calendar days, ending today (or yesterday if nothing is logged yet today), on which the user added at least one transaction by hand or by import.
 - **Health:** a budget's state relative to the month's pace. One of `on-track`, `watch` or `over` (FR-9, UI-008).
 - **Clink:** the coin mascot (§8.9).
-- **AiMark:** the animated "Neural Coin" AI glyph (§8.8).
+- **AiMark:** the animated "Bot Buddy" AI glyph, a small robot head (§8.8).
 - **Motion enabled:** `useMotionEnabled()` returns true. It is false under Jest, under OS reduced motion, and when the in-app "Reduce motion" switch is on (UI-015).
 - **Decorative:** an element hidden from assistive technology (`accessible={false}`, `importantForAccessibility="no-hide-descendants"`, `aria-hidden` on web) because nearby text already says the same thing.
 
@@ -229,7 +229,7 @@ UI-001 → UI-002 → UI-002b → UI-003 → UI-004 → UI-005 → UI-006 → UI
 
 ---
 
-### UI-003: App logo ("Slot Coin") on icon, adaptive icon, favicon, splash and in-app mark
+### UI-003: App logo ("Line M") on icon, adaptive icon, favicon, splash and in-app mark
 
 **Description:** As a user, I want a recognisable app icon and logo that matches the app's colours, so that I can find the app and trust that it is a real product.
 
@@ -241,8 +241,8 @@ UI-001 → UI-002 → UI-002b → UI-003 → UI-004 → UI-005 → UI-006 → UI
   - `logo-small.svg`
   - `splash.svg`
 
-  A Jest test reads each file as text and asserts the element list in §8.7. For example, `logo-full.svg` contains `<circle cx="512" cy="548" r="300" fill="#D9A000"/>`, `<circle cx="512" cy="512" r="300" fill="#FFC21A"/>` and `<rect x="412" y="470" width="200" height="84" rx="42" fill="#3F25C7"/>`.
-- [component] Safe zone: the same test parses every `circle` and `rect` in `logo-foreground.svg` and `logo-monochrome.svg` and asserts that each element's farthest point lies within 313 px of (512, 512) (66/108 × 1024 / 2). The scaled lip circle `cx 512 cy 542.6 r 255` has its farthest point at 285.6 px.
+  A Jest test reads each file as text and asserts the element list in §8.7. For example, `logo-full.svg` contains `d="M290 720 V340 L512 560 L734 340 V720"`, `stroke-width="112"`, the gradient stops `#6366F1`, `#8B5CF6`, `#22D3EE` and `<circle id="logo-dot" cx="734" cy="340" r="56" fill="#22D3EE"/>`.
+- [component] Safe zone: the same test parses every path vertex (plus half the stroke width) and every `circle` in `logo-foreground.svg` and `logo-monochrome.svg` and asserts each farthest point lies within 313 px of (512, 512) (66/108 × 1024 / 2). The bottom-left cap of the M is at 270.1 px.
 - [component] `npm run icons -w apps/mobile` renders the PNGs in place into `apps/mobile/assets/`, per the §8.7 mapping table. A Jest test reads the PNG IHDR bytes and asserts:
   - `icon.png` is 1024×1024 with colour type 2 (RGB, no alpha)
   - `android-icon-foreground.png` is 1024×1024 with colour type 6 (RGBA)
@@ -254,13 +254,13 @@ UI-001 → UI-002 → UI-002b → UI-003 → UI-004 → UI-005 → UI-006 → UI
 - [component] Running `npm run icons -w apps/mobile` twice in a row leaves `git status --porcelain apps/mobile/assets` unchanged by the second run, so rendering is deterministic. Checked in the story report with command output.
 - [component] `app.json` (a Jest test reads it and asserts):
   - `expo.icon` = `"./assets/icon.png"`
-  - `expo.android.adaptiveIcon.backgroundColor` = `"#5B3DF5"` (was `#E6F4FE`)
+  - `expo.android.adaptiveIcon.backgroundColor` = `"#0B1020"` (was `#E6F4FE`)
   - `foregroundImage`, `backgroundImage` and `monochromeImage` = `"./assets/android-icon-foreground.png"`, `"./assets/android-icon-background.png"` and `"./assets/android-icon-monochrome.png"`
   - `expo.web.favicon` = `"./assets/favicon.png"`
-  - `plugins` contains `["expo-splash-screen", {"image": "./assets/splash-icon.png", "imageWidth": 200, "resizeMode": "contain", "backgroundColor": "#5B3DF5", "dark": {"backgroundColor": "#14122B"}}]`
+  - `plugins` contains `["expo-splash-screen", {"image": "./assets/splash-icon.png", "imageWidth": 200, "resizeMode": "contain", "backgroundColor": "#0B1020", "dark": {"backgroundColor": "#0B1020"}}]`
   - every string value in `app.json` that ends in `.png` points to a file that exists.
 - [component] `components/brand/Logo.tsx` exports `Logo{size=64, variant: "full"|"mark" = "full", decorative?: boolean}`. It renders an `Svg` with `testID="app-logo"`.
-  - `variant="full"` uses `logo-full` geometry at size ≥ 48 and `logo-small` below; `size={32}` renders no element with `testID="logo-rim"`, `size={72}` renders one.
+  - `variant="full"` uses `logo-full` geometry at size ≥ 48 and `logo-small` below; `size={32}` renders an `Svg` with `viewBox="0 0 48 48"`, `size={72}` one with `viewBox="0 0 1024 1024"`; both render `testID="logo-m"` with the gradient stroke.
   - `variant="mark"` always uses `logo-small` geometry without the background rect, at any size (no `testID="logo-bg"` element).
   - Without `decorative`: `accessibilityRole="image"`, `accessibilityLabel="Money Tracker"`.
   - With `decorative`: `accessible={false}`, `importantForAccessibility="no-hide-descendants"`, no label. Both cases are tested.
@@ -269,9 +269,9 @@ UI-001 → UI-002 → UI-002b → UI-003 → UI-004 → UI-005 → UI-006 → UI
 - [component] Dependencies: `npx expo install --check`, `npx expo-doctor` and `npm run export:web -w apps/mobile` pass after adding `expo-splash-screen` and `@resvg/resvg-js`. If `@resvg/resvg-js` fails to install, the PNGs are committed by hand (§11 Q13), the determinism criterion is reported NOT RUN with the reason, and every other criterion still applies.
 - [browser] `/login` (logged out):
   - `[data-testid="app-logo"] svg` has a bounding box of 72×72 CSS px;
-  - in that svg, the set of `circle` `fill` attributes includes `#FFC21A`, and a `rect` has `fill="#3F25C7"` (the slot);
+  - in that svg, a `path` has `d` starting `M290 720` and a `stop` has `stop-color` `#22D3EE` (the gradient M);
   - `document.querySelector('link[rel~="icon"]').href` ends with `favicon.png` (or the hashed equivalent), and fetching it returns 200 with `content-type: image/png`.
-- [android] Install a dev build. The launcher shows the Grape adaptive icon with the gold coin inside the safe circle. Themed-icon mode shows the monochrome coin with the slot cut out. Cold start shows the Grape splash (dark: `#14122B`) with a 200 dp image whose coin is about 189 dp wide (§8.7 splash crop). **NOT RUN: no emulator on this machine.**
+- [android] Install a dev build. The launcher shows the navy adaptive icon with the gradient M inside the safe circle. Themed-icon mode shows the white M. Cold start shows the navy `#0B1020` splash with the M. **NOT RUN: no emulator on this machine.**
 
 **Verification:**
 - New tests:
@@ -284,7 +284,7 @@ UI-001 → UI-002 → UI-002b → UI-003 → UI-004 → UI-005 → UI-006 → UI
 
 ---
 
-### UI-004: AI mark ("Neural Coin") replacing every sparkles glyph
+### UI-004: AI mark ("Bot Buddy") replacing every sparkles glyph
 
 **Description:** As a user, I want AI features to have one distinctive, living mark that shows when AI is thinking and when it is done, so that I can tell AI output from my own data at a glance.
 
@@ -292,9 +292,9 @@ UI-001 → UI-002 → UI-002b → UI-003 → UI-004 → UI-005 → UI-006 → UI
 - [component] `components/brand/AiMark.tsx` exports `AiMark{size=20, state: "idle"|"thinking"|"done" = "idle", decorative?: boolean, onDoneSettled?}`, built exactly as §8.8. Its root has `testID="ai-mark"` and contains one state marker element `testID="ai-mark-{state}"` (`ai-mark-idle`, `ai-mark-thinking` or `ai-mark-done`).
   - Not decorative: idle → `accessibilityRole="image"`, label `AI`; thinking → `accessibilityRole="progressbar"`, label `Thinking`; done → `accessibilityRole="image"`, label `Done`.
   - Decorative: `accessible={false}`, `importantForAccessibility="no-hide-descendants"`, no role or label.
-- [component] Small size: at `size ≤ 18` AiMark uses the small geometry in §8.8 (core r 11, solid orbit strokeWidth 3, two nodes r 4, no highlight). `size={14}` renders no element with a `strokeDasharray` prop on the orbit (`testID="ai-mark-orbit"`) and exactly 2 `testID="ai-mark-node"` elements; `size={28}` renders 3.
-- [component] With `MotionOverride value={true}` and `state="thinking"` (size 28), `withRepeat` is called for the node orbit (duration 1600), the core pulse (1200) and the ring dash offset (800). With motion off (default under Jest), `withRepeat` is not called and three node circles render at their static angles 0°, 120° and 240°.
-- [component] `state="done"` with motion on and fake timers calls `onDoneSettled` once after 1200 ms + 220 ms = 1420 ms. With motion off it calls `onDoneSettled` after 0 ms and renders `testID="ai-mark-check"` at once.
+- [component] Small size: at `size ≤ 18` AiMark uses the small geometry in §8.8 (no antenna, no lip, larger visor and eyes). `size={14}` renders no `ai-mark-antenna` and exactly 2 `ai-mark-eye`; `size={28}` renders `ai-mark-antenna`, `ai-mark-antenna-ball`, `ai-mark-head`, `ai-mark-visor` and 2 `ai-mark-eye`.
+- [component] With `MotionOverride value={true}` and `state="thinking"` (size 28), `withRepeat` is called for the eye slide (duration 900), the antenna pulse (1000) and the head bob (600). With motion off (default under Jest), `withRepeat` is not called and the eyes render at x 16 and 27.
+- [component] `state="done"` with motion on and fake timers calls `onDoneSettled` once after 1200 ms + 220 ms = 1420 ms. With motion off it calls `onDoneSettled` after 0 ms and renders `testID="ai-mark-check"` (the happy eyes) at once, with no `ai-mark-eye`, and the antenna ball fill is `#34E0A1`.
 - [component] Slots for art: `IconButton`, `QuickAction`, `SettingRow` and `Badge` accept `art?: ReactNode` in place of `icon` (exactly one of the two is given; `art` renders inside the same icon slot), and `EmptyState` gains `art?: ReactNode` in this story, rendered in place of the icon circle. Each has a component test that `art={<AiMark />}` renders `ai-mark` and no Ionicon.
 - [component] Every sparkles use is replaced. Each file's test asserts `ai-mark` is present in that state. This table is the single source of truth (13 glyphs + the default variant):
 
@@ -324,7 +324,7 @@ UI-001 → UI-002 → UI-002b → UI-003 → UI-004 → UI-005 → UI-006 → UI
 - [component] Dependencies: `npx expo install --check`, `npx expo-doctor` and `npm run export:web -w apps/mobile` pass after adding `react-native-svg` (if UI-003 did not already add it).
 - [browser] Start the API with `AI_PROVIDER=mock` (dev mock delays 1500 ms, `server.ts` `delayMs: 1_500`). Run `npm run seed:dev -- --reset` first so no insight is cached. Ana, `/insights?month=2026-11` (Allow consent if shown):
   - while pending, `[role="progressbar"] [data-testid="ai-mark-thinking"]` exists;
-  - read the `cx` attribute of the first `[data-testid="ai-mark-node"]` inside it twice, 400 ms apart: the values differ;
+  - read the computed `transform` of the first `[data-testid="ai-mark-eye"]` inside it twice, 400 ms apart: the values differ;
   - when ready, `[data-testid="insights-summary"] [data-testid="ai-mark"]` exists, and no element on the page has text or `aria-label` equal to `sparkles`.
 
 **Verification:**
@@ -354,7 +354,7 @@ UI-001 → UI-002 → UI-002b → UI-003 → UI-004 → UI-005 → UI-006 → UI
   - `clink-eyes-x` for oops
   - `clink-brows` for worried
   - `clink-mouth-smile` for idle
-- [component] Ink: in light and dark (render under a mocked `useScheme` → `"dark"`), every feature stroke and fill (eyes, mouth, cowlick, "z") uses `clinkInk` `#111418`. The `clink-body` outline `stroke` is `#111418` in light and `#FFFDF7` (`text`) in dark. The body fill is `#FFC21A` in both.
+- [component] Ink: in light and dark (render under a mocked `useScheme` → `"dark"`), every feature stroke and fill (eyes, mouth, "z") uses `clinkInk` `#111418`. `clink-body` has no `stroke` prop and its `fill` references a RadialGradient whose first stop is `#FFE27A`.
 - [component] With motion off, no `withRepeat` call is made for any mood. With `MotionOverride value={true}`:
   - `idle` calls `withRepeat` for breathe (2400 ms);
   - `sleepy` calls it for the "z" rise (1800 ms);
@@ -761,7 +761,7 @@ UI-001 → UI-002 → UI-002b → UI-003 → UI-004 → UI-005 → UI-006 → UI
 **Description:** As a user, I want Insights to feel like a smart companion rather than another list, so that I actually read the tips.
 
 **Acceptance Criteria:**
-- [component] The ready summary `insights-summary` has a 2 px gradient border drawn by an SVG `LinearGradient` from `aiFrom` `#C026D3` to `aiTo` `#5B3DF5` at 135° (`testID="ai-gradient-border"`), on a `surface` fill.
+- [component] The ready summary `insights-summary` has a 2 px gradient border drawn by an SVG `LinearGradient` from `aiFrom` `#06B6D4` to `aiTo` `#6D5DFC` at 135° (`testID="ai-gradient-border"`), on a `surface` fill.
   - The header row is a decorative `AiMark size={20}`, the month overline in `ai` `#A21CAF`, and Badge `AI`.
   - The headline is `title2` and the summary is `body`.
   - The existing texts `Updated {relative}` and the stale strip copy are unchanged.
@@ -862,8 +862,8 @@ UI-001 → UI-002 → UI-002b → UI-003 → UI-004 → UI-005 → UI-006 → UI
   - `success` on save, import and celebration;
   - `warning` on delete;
   - `error` on validation or auth failure.
-- FR-5: One logo, "Slot Coin" (§8.7), is used for the iOS icon, the Android adaptive icon (foreground, background and monochrome), the favicon, the splash and the in-app `Logo`. The PNGs are rendered in place into `apps/mobile/assets/*.png` from the SVG sources by `npm run icons -w apps/mobile`.
-- FR-6: One AI mark, "Neural Coin" (§8.8), is used for every AI surface. The `sparkles` icon name must not appear in `apps/mobile/app`, `components` or `lib`; the lint rule covers the same three folders.
+- FR-5: One logo, "Line M" (§8.7), is used for the iOS icon, the Android adaptive icon (foreground, background and monochrome), the favicon, the splash and the in-app `Logo`. The PNGs are rendered in place into `apps/mobile/assets/*.png` from the SVG sources by `npm run icons -w apps/mobile`.
+- FR-6: One AI mark, "Bot Buddy" (§8.8), is used for every AI surface. The `sparkles` icon name must not appear in `apps/mobile/app`, `components` or `lib`; the lint rule covers the same three folders.
 - FR-7: The mascot Clink (§8.9) is used per the §8.9 state-to-mood table. It is always decorative for assistive technology.
 - FR-8 (conditional on §11 Q0): `GET /api/streak?tz=<IANA zone>` (session required):
   - returns `{current, todayLogged, today, days: [{date, logged}] ×7}`, computed from the distinct local dates of the user's `transactions.created_at` where `source ∈ {manual, csv, smart}` and `created_at ≤ now`, within the last 400 days;
@@ -978,7 +978,7 @@ UI-001 → UI-002 → UI-002b → UI-003 → UI-004 → UI-005 → UI-006 → UI
 | `transfer` | `#8A8F98` **locked** | `#8A8F98` | Transfer amounts |
 | `ai` | `#A21CAF` | `#E879F9` | AI text and labels |
 | `aiSoft` | `#FBEAFE` | `#2A1840` | AI badge and avatar background |
-| `aiFrom` / `aiTo` | `#C026D3` / `#5B3DF5` | `#E879F9` / `#8B73FF` | AiMark gradient and gradient border only |
+| `aiFrom` / `aiTo` | `#06B6D4` / `#6D5DFC` | `#22D3EE` / `#8B7BFF` | AiMark gradient and gradient border only |
 | `disabledText` | `#8F89B8` | `#6E6A99` | Disabled labels (exempt, see below) |
 | `disabledLip` | `#D6D1EA` | `#2E2870` | Reserved; disabled chunky pressables render no lip |
 | `clinkInk` | `#111418` | `#111418` | Clink strokes and features in both schemes |
@@ -1295,87 +1295,91 @@ Ring tone (from `healthSummary`): `mint` → `fillOk`, `gold` → `fillWatch`, `
 **EmptyState**
 - Clink 160 (120 under 360 width), message `title2` centred, hint `body` `muted`, max width 320, primary Button (only when `onAction` is given).
 
-### 8.7 Logo: "Slot Coin" (decision)
+### 8.7 Logo: "Line M" (decision, chosen by the user on 2026-12-02 over Slot Coin)
+
+An enterprise-grade monogram: one continuous, rounded "M" stroke in a violet-to-cyan gradient on a deep navy tile. No coin, no gold. The SVG below is the source of truth.
 
 `assets/brand/logo-full.svg`, `viewBox="0 0 1024 1024"`, elements in this order:
 
-1. `<rect x="0" y="0" width="1024" height="1024" fill="#5B3DF5"/>`. No corner radius; the OS masks the corners.
-2. `<circle cx="512" cy="548" r="300" fill="#D9A000"/>`, the coin lip.
-3. `<circle cx="512" cy="512" r="300" fill="#FFC21A"/>`, the coin face.
-4. `<circle cx="512" cy="512" r="248" fill="none" stroke="#D9A000" stroke-width="24"/>`, the rim (`id="logo-rim"`).
-5. `<rect x="412" y="470" width="200" height="84" rx="42" fill="#3F25C7"/>`, the slot.
-6. `<path d="M 278.2 377 A 270 270 0 0 1 377 278.2" fill="none" stroke="#FFFFFF" stroke-opacity="0.55" stroke-width="28" stroke-linecap="round"/>`, the highlight arc from 150° to 120° on r 270 at the upper left.
+1. `<defs>`:
+   - `<linearGradient id="logo-bg-grad" x1="0" y1="0" x2="1" y2="1">` stops `#0B1020` (0) and `#1A1F3D` (1).
+   - `<linearGradient id="logo-m-grad" x1="0" y1="0" x2="1" y2="0">` stops `#6366F1` (0), `#8B5CF6` (0.5) and `#22D3EE` (1).
+   - `<filter id="logo-shadow" x="-20%" y="-20%" width="140%" height="140%"><feDropShadow dx="0" dy="18" stdDeviation="22" flood-color="#000000" flood-opacity="0.45"/></filter>`
+2. `<rect x="0" y="0" width="1024" height="1024" fill="url(#logo-bg-grad)"/>` (`id="logo-bg"`). No corner radius; the OS masks the corners.
+3. `<path id="logo-m" d="M290 720 V340 L512 560 L734 340 V720" fill="none" stroke="url(#logo-m-grad)" stroke-width="112" stroke-linecap="round" stroke-linejoin="round" filter="url(#logo-shadow)"/>`
+4. `<circle id="logo-dot" cx="734" cy="340" r="56" fill="#22D3EE"/>` (the bright cap on the rising right stroke).
 
 Variants:
-- `logo-foreground.svg` (Android adaptive foreground): transparent background; elements 2–6 scaled by **0.85** about (512, 512), written as explicit values (no `transform`):
-  - lip `<circle cx="512" cy="542.6" r="255" fill="#D9A000"/>` (bottom y = 797.6; farthest point 285.6 px from centre);
-  - face `<circle cx="512" cy="512" r="255" fill="#FFC21A"/>`;
-  - rim `<circle cx="512" cy="512" r="210.8" fill="none" stroke="#D9A000" stroke-width="20.4"/>`;
-  - slot `<rect x="427" y="476.3" width="170" height="71.4" rx="35.7" fill="#3F25C7"/>`;
-  - highlight `<path d="M 313.27 397.25 A 229.5 229.5 0 0 1 397.25 313.27" … stroke-width="23.8"/>`.
-
-  The Android safe circle is 66/108 × 1024 ≈ 626 px wide (radius 313, centre 512, y 199–825). Every element lies within it (UI-003 safe-zone test).
-- `logo-monochrome.svg`: transparent, a single `#FFFFFF` disc `cx=512 cy=512 r=255` with the slot `x=427 y=476.3 w=170 h=71.4 rx=35.7` cut out (one `path` with `fill-rule="evenodd"`). No rim and no highlight.
-- `logo-small.svg` (favicon, and in-app sizes under 48), `viewBox="0 0 48 48"`:
-  - `rect 0 0 48 48 rx=10 #5B3DF5` (`id="logo-bg"`)
-  - lip `circle 24 26 16 #D9A000`
-  - face `circle 24 24 16 #FFC21A`
-  - slot `rect x=17 y=21 w=14 h=6 rx=3 #3F25C7`
-- `splash.svg`: elements 2–6 unscaled on transparent, with `viewBox="194 212 636 636"` (cropped square around the coin, x 194–830, y 212–848). At `imageWidth` 200 dp the coin face is 600/636 × 200 ≈ 189 dp wide. Splash backgrounds `#5B3DF5` (light) and `#14122B` (dark); the same image is used for both.
-- In-app `Logo`: `variant="full"` uses `logo-full` at size ≥ 48 and `logo-small` below; `variant="mark"` always uses `logo-small` without the `logo-bg` rect, so the gold coin sits directly on the surface. `decorative` hides it from assistive technology (Home passes it; AuthScreen does not).
+- `logo-foreground.svg` (Android adaptive foreground): transparent background; the M and dot scaled by **0.75** about (512, 512), written as explicit values (no `transform`), same gradient and filter defs:
+  - `<path id="logo-m" d="M345.5 668 V383 L512 548 L678.5 383 V668" … stroke-width="84" …/>`
+  - `<circle id="logo-dot" cx="678.5" cy="383" r="42" fill="#22D3EE"/>`
+  The Android safe circle has radius 313 about (512, 512). The farthest painted point is the bottom-left cap: distance from (512, 512) to (345.5, 668) is 228.1, plus the 42 px half-stroke = 270.1 < 313 (UI-003 safe-zone test; the shadow is ignored).
+- `logo-monochrome.svg`: transparent, the scaled foreground path only, `stroke="#FFFFFF"`, no gradient, no filter, no dot.
+- `logo-small.svg` (favicon and in-app sizes under 48), `viewBox="0 0 48 48"`, no filter:
+  - `<rect x="0" y="0" width="48" height="48" rx="10" fill="url(#logo-bg-grad)" id="logo-bg"/>`
+  - `<path id="logo-m" d="M13.5 34 V16 L24 26.5 L34.5 16 V34" fill="none" stroke="url(#logo-m-grad)" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"/>`
+  - `<circle id="logo-dot" cx="34.5" cy="16" r="3" fill="#22D3EE"/>`
+- `splash.svg`: elements 3–4 of `logo-full` (with defs) on transparent, `viewBox="212 230 600 600"`. Splash backgrounds `#0B1020` in light and dark; the same image is used for both.
+- In-app `Logo` (`components/brand/Logo.tsx`, react-native-svg): react-native-svg does not render `filter`, so the in-app logo omits the shadow; everything else matches. `variant="full"` uses `logo-full` geometry (viewBox `0 0 1024 1024`) at size ≥ 48 and `logo-small` (viewBox `0 0 48 48`) below. `variant="mark"` always uses `logo-small` geometry without the `logo-bg` rect, so the gradient M sits directly on the surface. Gradient ids come from `useId()`. `decorative` hides it from assistive technology (Home passes it; AuthScreen does not).
 
 **Source → PNG mapping** (`npm run icons -w apps/mobile`, output in `apps/mobile/assets/`):
 
 | Output PNG | Source | Size | Colour type | Background |
 |---|---|---|---|---|
-| `icon.png` (iOS icon, `expo.icon`) | `logo-full.svg` | 1024×1024 | 2 (RGB) | Grape from the SVG rect |
+| `icon.png` (iOS icon, `expo.icon`) | `logo-full.svg` | 1024×1024 | 2 (RGB) | navy gradient from the SVG rect |
 | `android-icon-foreground.png` | `logo-foreground.svg` | 1024×1024 | 6 (RGBA) | transparent |
-| `android-icon-background.png` | generated solid rect `#5B3DF5` (no SVG file) | 1024×1024 | 2 (RGB) | Grape |
+| `android-icon-background.png` | generated solid rect `#0B1020` (no SVG file) | 1024×1024 | 2 (RGB) | navy |
 | `android-icon-monochrome.png` | `logo-monochrome.svg` | 1024×1024 | 6 (RGBA) | transparent |
 | `splash-icon.png` (light and dark) | `splash.svg` | 1024×1024 | 6 (RGBA) | transparent |
-| `favicon.png` | `logo-small.svg` | 48×48 | 6 (RGBA) | Grape rounded square |
+| `favicon.png` | `logo-small.svg` | 48×48 | 6 (RGBA) | navy rounded square |
 
-iOS uses the single light icon (§11 Q17). apple-touch-icon and PWA 192/512 icons are out of scope (§7).
+iOS uses the single icon (§11 Q17). apple-touch-icon and PWA 192/512 icons are out of scope (§7).
 
-Alternatives considered (§11 Q1): "Stacked Bars" (three gold coin pills rising like a bar chart, with a smile arc), "Wallet Face" (Grape wallet with a cream clasp eye, on gold), and "Coin Strata" (three stepped coin layers after the Armirana Zemljina favicon).
+Rejected by the user: Slot Coin, Stacked Bars, Wallet Face, Coin Strata, Pocket buddy, Rising M (coin), Piggy, Bars, Ribbon M, Wallet, Up chevrons ("too basic / cheap"; the brief is a modern enterprise look).
 
-### 8.8 AI mark: "Neural Coin" (decision)
+### 8.8 AI mark: "Bot Buddy" (decision, chosen by the user on 2026-12-02)
 
-`components/brand/AiMark.tsx`, `viewBox="0 0 48 48"`, scaled to `size`. The gradient id comes from `useId()`.
+A friendly robot head with a dark visor and two glowing eyes. It reads as "an assistant" without sparkles. `components/brand/AiMark.tsx`, `viewBox="0 0 48 48"`, scaled to `size`. Gradient ids come from `useId()`.
+
+**Token change (part of UI-004):** `aiFrom` / `aiTo` become `#06B6D4` / `#6D5DFC` (light) and `#22D3EE` / `#8B7BFF` (dark), and the UI-001 token test is updated to these values. The Insights gradient border (UI-013) uses them too.
+
+Constant colours inside the mark: lip `#3A1FD1`, visor `#1B1F3B`, eyes `#22D3EE`, antenna stem `aiTo`, antenna ball `#FFC21A` (Gold), done antenna ball `#34E0A1`.
 
 **Regular geometry (size > 18):**
-- **Gradient:** `<LinearGradient id x1="0" y1="0" x2="1" y2="1">` with stops `aiFrom` (0) and `aiTo` (1). That is 135°.
-- **Core:** `<Circle cx=24 cy=24 r=9 fill="url(#g)">`.
-- **Orbit** (`testID="ai-mark-orbit"`): `<Ellipse cx=24 cy=24 rx=19 ry=8 transform="rotate(-30 24 24)" fill="none" stroke="url(#g)" strokeOpacity=0.7 strokeWidth=2 strokeDasharray="2 4">`.
-- **Nodes** (`testID="ai-mark-node"`): three `<Circle r=3 fill="url(#g)">` on the orbit at parametric angles 0°, 120° and 240°. Position = rotate(-30°) applied to (24 + 19·cos θ, 24 + 8·sin θ).
-- **Highlight:** `<Path d="M19 19.5 q2.5 -2.5 6 -2" stroke="#FFFFFF" strokeOpacity=0.5 strokeWidth=2 strokeLinecap="round">`.
-- **Check** (done only): `<Path d="M19.5 24.5 l3 3 l6 -6.5" stroke="#FFFFFF" strokeWidth=3 strokeLinecap="round" strokeLinejoin="round" strokeDasharray=14>`, with `testID="ai-mark-check"`.
+- **Gradient:** `<LinearGradient x1="0" y1="0" x2="1" y2="1">` stops `aiFrom` (0) and `aiTo` (1).
+- **Antenna** (`testID="ai-mark-antenna"`): `<Path d="M24 9 V4" stroke=aiTo strokeWidth=3 strokeLinecap="round">` and ball `<Circle cx=24 cy=3.5 r=3>` (`testID="ai-mark-antenna-ball"`).
+- **Head lip:** `<Rect x=6 y=11 width=36 height=28 rx=12 fill="#3A1FD1">`.
+- **Head** (`testID="ai-mark-head"`): `<Rect x=6 y=9 width=36 height=28 rx=12 fill="url(#g)">`.
+- **Visor:** `<Rect x=11 y=15 width=26 height=16 rx=8 fill="#1B1F3B">` (`testID="ai-mark-visor"`).
+- **Eyes** (`testID="ai-mark-eye"`, two): `<Rect x=16 y=19 width=5 height=8 rx=2.5 fill="#22D3EE">` and the same at x = 27.
+- **Done eyes** (done only, `testID="ai-mark-check"`, replaces the two eyes): happy arcs `<Path d="M15.5 25 q3 -4 6 0 M26.5 25 q3 -4 6 0" stroke="#22D3EE" strokeWidth=2.5 strokeLinecap="round" fill="none">`.
 - **State marker:** an empty `<G testID="ai-mark-{state}">`.
 
-**Small geometry (size ≤ 18):** core r 11; orbit solid (no `strokeDasharray`), strokeWidth 3, strokeOpacity 0.8; two nodes r 4 at 0° and 180°; no highlight; no idle drift. Thinking animates only the core pulse.
+**Small geometry (size ≤ 18):** no antenna and no lip; head `<Rect x=3 y=7 width=42 height=34 rx=12>`; visor `<Rect x=8 y=14 width=32 height=20 rx=10>`; eyes `<Rect x=14 y=18 width=7 height=12 rx=3.5>` and x = 27. Thinking animates only the eye slide.
 
 | State | Motion (motion enabled only) |
 |---|---|
-| idle | Static. At size ≥ 28, the nodes drift 0.5 rev per 12 s, linear. |
-| thinking | Nodes orbit 1 rev per 1600 ms, linear (θ drives cx/cy via `useAnimatedProps`), with 400 ms phase offsets. Core r 9 → 10.5 → 9 over 1200 ms, `easings.inOut`, repeating. Orbit `strokeDashoffset` 0 → -12 per 800 ms, linear. |
-| done | Node orbit radius → 0 over 300 ms `easings.in`. Core scale 1 → 1.15 → 1 with `springs.pop`. Check `strokeDashoffset` 14 → 0 over 250 ms `easings.out`. After 1200 ms, a 220 ms cross-fade back to idle, then `onDoneSettled`. |
+| idle | At size ≥ 28: blink every 4000 ms (eyes scaleY 1 → 0.1 → 1 over 140 ms). Otherwise static. |
+| thinking | Eyes slide translateX −3 → 3 over 900 ms, `easings.inOut`, `withRepeat(-1, true)` (look left/right). Antenna ball opacity 1 → 0.35 → 1 over 1000 ms, repeating. Head bob translateY 0 → −1.5 over 600 ms, `withRepeat(-1, true)`. |
+| done | Eyes cross-fade to happy arcs over 150 ms. Head scale 1 → 1.12 → 1 with `springs.pop`. Antenna ball fill → `#34E0A1`. After 1200 ms, a 220 ms cross-fade back to idle, then `onDoneSettled`. |
 
-Sizes: 14 (badges), 18–22 (rows, headers), 24 (consent), 28 (quick action, avatar), 56 (analysing, empty state). With motion disabled: thinking shows the static mark, and done shows the check at once.
+Sizes: 14 (badges), 18–22 (rows, headers), 24 (consent), 28 (quick action, avatar), 56 (analysing, empty state). With motion disabled: thinking shows the static mark, and done shows the happy eyes at once.
 
-Accessibility: `decorative` is required whenever the parent already has text that names the AI surface (Badge, InsightsCard header, insights summary head, AiConsent, labelled `Thinking`, IconButton/QuickAction/SettingRow with their own labels). Otherwise AiMark carries `AI` / `Thinking` / `Done`.
+Accessibility: unchanged. `decorative` is required whenever the parent already has text that names the AI surface (Badge, InsightsCard header, insights summary head, AiConsent, labelled `Thinking`, IconButton/QuickAction/SettingRow with their own labels). Otherwise AiMark carries `AI` / `Thinking` / `Done`.
 
-Alternatives considered (§11 Q2): "Morph Blob" (a 6-point gradient blob that wobbles while thinking) and "Constellation" (five stars whose links draw in sequence).
+Rejected by the user: Neural Coin, Aura orb, Circuit coin, Orbit knot.
 
 ### 8.9 Mascot: Clink
 
-`components/brand/Clink.tsx`, `viewBox="0 0 240 240"`. `K` = `clinkInk` (`#111418` in both schemes) for every feature stroke and fill. `B` = the body outline colour: `#111418` in light, `text` `#FFFDF7` in dark (so the body separates from the dark background). All strokes are 3 px with round caps.
+`components/brand/Clink.tsx`, `viewBox="0 0 240 240"`. Sleek flat-3D coin, no outlines (redesigned 2026-12-02 after the user rejected the outlined coin). `K` = `clinkInk` `#111418` in both schemes for every feature stroke and fill. Feature strokes are 7 px with round caps unless stated.
 
-- **Body lip:** `<Ellipse cx=120 cy=138 rx=100 ry=95 fill="#D9A000">`.
-- **Body** (`testID="clink-body"`): `<Ellipse cx=120 cy=128 rx=100 ry=95 fill="#FFC21A" stroke=B strokeWidth=3>`.
-- **Rim:** `<Ellipse cx=120 cy=128 rx=86 ry=81 fill="none" stroke="#D9A000" strokeWidth=3>`.
-- **Slot notch (a cowlick):** `<Rect x=102 y=27 width=36 height=8 rx=4 fill=K>`.
-- **Feet:** `<Rect x=84 y=218 width=26 height=14 rx=7 fill="#D9A000" stroke=B>` and `<Rect x=130 y=218 …>`.
-- **Blush:** `<Ellipse cx=78 cy=146 rx=12 ry=7 fill="#FF9AA5" opacity=0.4>` and the same at cx = 162.
+- **Ground shadow:** `<Ellipse cx=120 cy=226 rx=70 ry=8 fill="#0B1020" opacity=0.08>` (light only; omitted in dark).
+- **Body lip:** `<Circle cx=120 cy=130 r=92 fill="#D99100">`.
+- **Body** (`testID="clink-body"`): `<Circle cx=120 cy=120 r=92 fill="url(#clink-grad)">`, a `RadialGradient` cx 0.38 cy 0.3 r 0.85 with stops `#FFE27A` (0), `#FFC21A` (0.6), `#F0A500` (1). No stroke. Gradient id from `useId()`.
+- **Inner rim:** `<Circle cx=120 cy=120 r=76 fill="none" stroke="#FFFFFF" strokeOpacity=0.35 strokeWidth=3>`.
+- **Shine:** `<Path d="M64 84 A70 70 0 0 1 100 54" stroke="#FFFFFF" strokeOpacity=0.7 strokeWidth=8 strokeLinecap="round" fill="none">`.
+- No cowlick, no feet, no blush.
+- **Idle eyes** (replace the idle row's ellipses below): `<Rect x=88 y=98 width=18 height=26 rx=9 fill=K>` and x = 134; catchlights `Circle r=3.5 #FFFFFF` at (100,105) and (146,105). Idle mouth: `M104 146 Q120 160 136 146` stroke K 7. Cheer eyes: `M86 112 Q97 96 108 112` and `M132 112 Q143 96 154 112`; cheer mouth `M100 140 H140 Q140 168 120 168 Q100 168 100 140 Z` fill K. Other moods keep the table's shapes, drawn with stroke width 7 in K.
 
 Moods:
 
@@ -1457,13 +1461,8 @@ Loading skeletons are blocks in `surface2` with the radius of the element they s
 Assumptions are marked **(assumed)**. Please confirm or change before UI-001.
 
 0. **Is a new API route acceptable for the streak (assumed yes)?** `GET /api/streak` is backend work in a UI PRD (route, service, `now` injection in the app factory). The alternative is to defer the streak to a later PRD: then UI-007, the `streak-chip` in UI-008 and the streak celebration in UI-010 are skipped, and UI-001 to UI-006 and UI-015 ship unchanged. A client-only streak from the loaded month was rejected because it misses entries outside the selected month (§9).
-1. **Logo concept (assumed: Slot Coin).** Alternatives:
-   - **Stacked Bars:** gold coin pills rising like a chart, with a smile.
-   - **Wallet Face:** a Grape wallet with an eye clasp, on gold.
-   - **Coin Strata:** three stepped coin layers after the Armirana favicon.
-
-   Changing the choice affects only UI-003, the in-app `Logo` and `StreakCoin`.
-2. **AI mark concept (assumed: Neural Coin, tied to the logo).** Alternatives: Morph Blob, Constellation.
+1. **Logo concept: decided by the user, Line M (§8.7).** Closed.
+2. **AI mark concept: decided by the user, Bot Buddy (§8.8).** Closed.
 3. **Palette direction (assumed: Grape + Gold on warm cream).** The alternative is the Armirana earthy direction: warm browns (`#1d1814`, `#f3ece0`), one hot orange accent `#f26a1b`, and moss/clay for income and expense. That is more distinctive but less "Duolingo-playful". Which do you prefer?
 4. **Font (assumed: Nunito).**
    - UI-001 measures whether Nunito honours `tabular-nums` on web. If not, amounts keep the system font with `tabular-nums`, while all other text uses Nunito (assumed acceptable).
@@ -1516,7 +1515,7 @@ Assumptions are marked **(assumed)**. Please confirm or change before UI-001.
 - [ ] **Validation:** SVG element text matches §8.7; safe zone ≤ 313 px; PNG dimensions and colour types are correct; no placeholder blob remains.
 - [ ] **Backend storage:** N/A.
 - [ ] **Round-trip:** `npm run icons` is deterministic (no git diff on a second run).
-- [ ] **Edge cases:** size < 48 has no rim; `mark` has no background rect; dark splash background `#14122B`; Android monochrome (NOT RUN).
+- [ ] **Edge cases:** size < 48 uses the 48 viewBox; `mark` has no background rect; dark splash background `#14122B`; Android monochrome (NOT RUN).
 - [ ] **User scoping:** N/A.
 
 **Change 4: AI mark (UI-004)**
